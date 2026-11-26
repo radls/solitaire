@@ -6,7 +6,7 @@ King's Corners is included too.
 
 **Play:** [https://radls.github.io/solitaire/](https://radls.github.io/solitaire/)
 
-**Privacy:** The live site counts unique players with a cookieless GoatCounter pixel. Each real visit sends only the page path `/solitaire`. GoatCounter receives the IP address and browser user agent with the request, as any web request does, and uses them only in hashed form to count unique visitors. It sets no cookies and stores no personal data by its own policy ([GoatCounter privacy](https://www.goatcounter.com/help/privacy)). Local, dev, and test loads are not counted.
+**Privacy:** The live site counts unique players with a cookieless GoatCounter pixel. Each real visit sends only the page path `/solitaire`. GoatCounter receives the IP address and browser user agent with the request, as any web request does. Per its privacy page, it keeps an in-memory mapping of site, IP address and user agent to a random string for up to 8 hours to tell unique visitors apart, uses the IP address to look up the country and the user agent to find the browser and OS, and sets no cookies ([GoatCounter privacy](https://www.goatcounter.com/help/privacy)). Local, dev, and test loads are not counted.
 
 ## Local
 

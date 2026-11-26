@@ -29,6 +29,7 @@ import { canResume, creditDailyWin, dailyDoneText, dailySeed, golfClearedLabel, 
 import { winCelebrateHTML } from "./celebrate.js";
 import { dismissWinEffects, presentWinEffects } from "./win-effects.js";
 import { bumpWinStreak, coerceStreak, noteGolfRoundBest, personalBestHTML } from "./records.js";
+import { createDealTracker, stampNewDeal } from "./history-tracker.js";
 import { abandonsStreak, dailyAlongsidePlan, flattenSlots, isDailyBoard, placeBoard, takeSlots } from "./slots.js";
 import { formatPickResult, pickForDate, pickOpenPlan } from "./groks-pick.js";
 import {
@@ -166,7 +167,10 @@ export function mount(options = {}) {
 
   let alive = true;
 
+  const historyTracker = createDealTracker({ game: "golf" });
+
   function persist() {
+    historyTracker.observe(session.state);
     session.cardBack = ensureDealBack(session.cardBack);
     applyCardBack(session.cardBack);
     session.slots = placeBoard(session.slots, session.state, session.history.slice(-HISTORY_CAP), Date.now(), {
@@ -644,7 +648,7 @@ export function mount(options = {}) {
     session.countedClear = false;
     session.improvedBest = false;
     session.missedRound = false;
-    session.state = deal({ seed: resolved });
+    session.state = stampNewDeal(deal({ seed: resolved }));
     if (dailyKey) session.state.daily = dailyKey;
     if (pickKey) session.state.pick = pickKey;
     session.stats.played += 1;
@@ -1025,7 +1029,10 @@ export function mount(options = {}) {
     isAnimating: () => slides.running(),
     unmount() {
       interruptMotion();
-      if (session.state) persist();
+      if (session.state) {
+        persist();
+        historyTracker.leave(session.state);
+      }
       alive = false;
       document.documentElement.classList.remove("is-dragging");
       ac.abort();

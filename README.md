@@ -8,6 +8,8 @@ King's Corners is included too.
 
 **Privacy:** The live site counts unique players with a cookieless GoatCounter pixel. Each real visit sends only the page path `/solitaire`. GoatCounter receives the IP address and browser user agent with the request, as any web request does. Per its privacy page, it keeps an in-memory mapping of site, IP address and user agent to a random string for up to 8 hours to tell unique visitors apart, uses the IP address to look up the country and the user agent to find the browser and OS, and sets no cookies ([GoatCounter privacy](https://www.goatcounter.com/help/privacy)). Local, dev, and test loads are not counted.
 
+**Game history:** The Games picker has a Game history screen that lists your last 200 finished or abandoned deals (date, game, result, time, moves). It is stored only in this browser, in `localStorage` under `grok-solitaire:history`. It stays on your device: it is never sent anywhere, and the screen makes no network requests. Clearing it from the screen removes only that list, not your stats or saved games.
+
 ## Local
 
 ```bash
@@ -61,7 +63,7 @@ Every win screen has a Tip button. The first win, or the first time Klondike is 
 | `npm run build` | Production bundle in `dist/` |
 | `npm run preview` | Serve the production build |
 
-The Games picker shows the app version and the short commit of the build, for example `v1.3.1 ·` plus the seven-character SHA. Bump `version` in `package.json` on every release. The SHA is injected at build time from `GITHUB_SHA` in GitHub Actions, or from `git rev-parse` when this directory is its own repository. Otherwise the menu shows `local`.
+The Games picker shows the app version and the short commit of the build, for example `v1.4.0 ·` plus the seven-character SHA. Bump `version` in `package.json` on every release. The SHA is injected at build time from `GITHUB_SHA` in GitHub Actions, or from `git rev-parse` when this directory is its own repository. Otherwise the menu shows `local`.
 
 In-progress games and stats are stored in `localStorage`:
 

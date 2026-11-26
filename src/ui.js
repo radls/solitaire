@@ -41,6 +41,7 @@ import { dismissWinEffects, presentWinEffects } from "./win-effects.js";
 import { hintFromSelector } from "./hint-target.js";
 import { scheduleGlowClear, stopBoardPaint } from "./board-timers.js";
 import { bumpWinStreak, notePersonalBest, personalBestHTML } from "./records.js";
+import { createDealTracker, stampNewDeal } from "./history-tracker.js";
 import { abandonsStreak, dailyAlongsidePlan, flattenSlots, isDailyBoard, placeBoard, takeSlots } from "./slots.js";
 import { formatPickResult, pickForDate, pickOpenPlan } from "./groks-pick.js";
 import {
@@ -199,7 +200,10 @@ export function mount(options = {}) {
   }
   session.countedPlay = session.state.moves > 0;
 
+  const historyTracker = createDealTracker({ game: "klondike" });
+
   function persist() {
+    historyTracker.observe(session.state);
     session.cardBack = ensureDealBack(session.cardBack);
     applyCardBack(session.cardBack);
     session.slots = placeBoard(session.slots, session.state, session.history, Date.now(), {
@@ -678,6 +682,7 @@ export function mount(options = {}) {
   function showIfStuck() {
     if (!session.state || session.state.won || !isStuck(session.state)) return false;
     session.hintMove = null;
+    historyTracker.stuck(session.state);
     showStuck();
     setStatus("No useful moves.");
     return true;
@@ -818,7 +823,7 @@ export function mount(options = {}) {
     session.hintMove = null;
     session.countedPlay = false;
     const explicitSeed = seed != null && seed !== "" && Number.isFinite(Number(seed));
-    session.state = explicitSeed ? deal({ drawCount, seed }) : dealPlayable({ drawCount });
+    session.state = stampNewDeal(explicitSeed ? deal({ drawCount, seed }) : dealPlayable({ drawCount }));
     const dailyKey = extra.dailyKey || (extra.keepDaily ? previousDaily : null);
     const pickKey = extra.pickKey || (extra.keepDaily ? previousPick : null);
     if (dailyKey) session.state.daily = dailyKey;
@@ -1319,6 +1324,7 @@ export function mount(options = {}) {
       interruptMotion();
       stopBoardPaint(session);
       persist();
+      historyTracker.leave(session.state);
       ac.abort();
       window.clearInterval(timer);
       clockObserver.disconnect();

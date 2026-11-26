@@ -28,6 +28,7 @@ import {
   TABLE_RANDOM,
 } from "./table-themes.js";
 import { installGoatCounter } from "./goatcounter.js";
+import { mountHistory } from "./history-ui.js";
 
 installGoatCounter();
 
@@ -256,7 +257,10 @@ function showPicker() {
       ${tipEntryHTML("picker-tip")}
       ${tableSettingsHTML(readTablePreference(localStorage), document.documentElement.getAttribute("data-table") || DEFAULT_TABLE_ID)}
       ${creditHTML("credit")}
-      <a class="picker-changelog" href="changelog.html" data-testid="changelog-link">Changelog: reviews, fixes and QA passes</a>
+      <div class="picker-links">
+        <button type="button" class="picker-history" data-testid="open-history">Game history</button>
+        <a class="picker-changelog" href="changelog.html" data-testid="changelog-link">Changelog: reviews, fixes and QA passes</a>
+      </div>
       <p class="picker-version" data-testid="app-version">${appVersionLabel()}</p>
     </div>`;
   syncHooks();
@@ -325,6 +329,36 @@ function openPickerTip() {
   } catch {
     /* Focusing Close is a convenience. The modal is already open. */
   }
+}
+
+function showHistory() {
+  dismissTipModal();
+  unmountActive();
+  mode = "history";
+  document.body.dataset.game = "history";
+  const kicker = document.getElementById("game-kicker");
+  if (kicker) kicker.textContent = "History";
+  showMeters(false);
+  const toolbar = document.getElementById("toolbar");
+  if (toolbar) toolbar.innerHTML = "";
+  const status = document.getElementById("status-text");
+  if (status) status.textContent = "Finished and abandoned deals on this device.";
+  const seed = document.getElementById("status-seed");
+  if (seed) seed.textContent = "";
+  active = mountHistory({
+    container: document.getElementById("table"),
+    storage: localStorage,
+    onClose() {
+      showPicker();
+      const opener = document.querySelector("[data-testid='open-history']");
+      try {
+        opener?.focus({ preventScroll: true });
+      } catch {
+        opener?.focus();
+      }
+    },
+  });
+  syncHooks();
 }
 
 function showKlondike(opts) {
@@ -399,6 +433,10 @@ document.getElementById("table").addEventListener("change", (event) => {
 
 document.getElementById("table").addEventListener("click", (event) => {
   if (mode !== "picker") return;
+  if (event.target.closest("[data-testid='open-history']")) {
+    showHistory();
+    return;
+  }
   if (event.target.closest("[data-testid='table-themes-random']")) {
     dismissTableNote(localStorage);
     writeTablePreference(TABLE_RANDOM, localStorage);

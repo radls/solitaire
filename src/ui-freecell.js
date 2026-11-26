@@ -37,6 +37,7 @@ import {
 import { winCelebrateHTML } from "./celebrate.js";
 import { dismissWinEffects, presentWinEffects } from "./win-effects.js";
 import { bumpWinStreak, coerceStreak, notePersonalBest, personalBestHTML } from "./records.js";
+import { createDealTracker, stampNewDeal } from "./history-tracker.js";
 import { abandonsStreak, dailyAlongsidePlan, flattenSlots, isDailyBoard, placeBoard, takeSlots } from "./slots.js";
 import { formatPickResult, pickForDate, pickOpenPlan } from "./groks-pick.js";
 import {
@@ -189,7 +190,10 @@ export function mount(options = {}) {
 
   let alive = true;
 
+  const historyTracker = createDealTracker({ game: "freecell" });
+
   function persist() {
+    historyTracker.observe(session.state);
     session.cardBack = ensureDealBack(session.cardBack);
     applyCardBack(session.cardBack);
     session.slots = placeBoard(session.slots, session.state, session.history.slice(-HISTORY_CAP), Date.now(), {
@@ -659,7 +663,7 @@ export function mount(options = {}) {
     session.winShown = false;
     session.countedWin = false;
     session.countedPlay = false;
-    session.state = deal(number);
+    session.state = stampNewDeal(deal(number));
     if (dailyKey) session.state.daily = dailyKey;
     if (pickKey) session.state.pick = pickKey;
     persist();
@@ -1217,7 +1221,10 @@ export function mount(options = {}) {
     historyLength: () => session.history.length,
     listMoves: () => listLegalMoves(session.state),
     unmount() {
-      if (session.state) persist();
+      if (session.state) {
+        persist();
+        historyTracker.leave(session.state);
+      }
       alive = false;
       stopAuto();
       document.documentElement.classList.remove("is-dragging");

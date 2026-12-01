@@ -30,10 +30,12 @@ describe("formatDuration", () => {
 });
 
 describe("formatEntryDate", () => {
-  it("formats a short date in the requested zone", () => {
+  it("formats a short date with the year in the requested zone", () => {
     const iso = "2026-11-26T18:43:00.000Z";
     const text = formatEntryDate(iso, "en-US", "America/New_York").replace(/\u202f/g, " ");
-    expect(text).toBe("Nov 26, 1:43 PM");
+    expect(text).toBe("Nov 26, 2026, 1:43 PM");
+    const utc = formatEntryDate(iso, "en-US", "UTC").replace(/\u202f/g, " ");
+    expect(utc).toBe("Nov 26, 2026, 6:43 PM");
   });
 
   it("returns an em dash for a bad timestamp", () => {

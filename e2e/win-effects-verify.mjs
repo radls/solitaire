@@ -4,6 +4,15 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { winEffectsPlan } from "../src/win-effects-plan.js";
+
+function spawned(plan) {
+  const confetti = plan.kind === "confetti" || plan.kind === "both" ? plan.confetti : 0;
+  const bursts = plan.kind === "fireworks" || plan.kind === "both" ? plan.bursts : 0;
+  const sparks = bursts ? plan.sparks : 0;
+  const crackle = bursts && !plan.gentle ? plan.crackle || 0 : 0;
+  return confetti + bursts * (1 + sparks + crackle);
+}
 
 const BASE = process.env.BASE || "http://127.0.0.1:4173/solitaire/";
 const APP_VERSION = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../package.json"), "utf8")).version;
@@ -191,8 +200,15 @@ function note(fx) {
   });
 }
 
-const classicParticles = { desktop: 90, phone: 55 };
-const bedtimeParticles = { desktop: 30, phone: 18 };
+const classicParticles = {
+  desktop: spawned(winEffectsPlan({ game: "klondike" })),
+  phone: spawned(winEffectsPlan({ game: "klondike", narrow: true })),
+};
+const bedtimeParticles = {
+  desktop: spawned(winEffectsPlan({ game: "klondike", bedtime: true })),
+  phone: spawned(winEffectsPlan({ game: "klondike", bedtime: true, narrow: true })),
+};
+const bothParticles = spawned(winEffectsPlan({ game: "klondike", drawCount: 3 }));
 
 for (const P of ["desktop", "phone"]) {
   let [ctx, page] = await newPage(P);
@@ -209,6 +225,15 @@ for (const P of ["desktop", "phone"]) {
   await page.screenshot({ path: `${SH}/win-classic-${P === "phone" ? "390x844" : "1280x800"}.png` });
   let fx = await readFx(page);
   ok(`${P} a classic klondike confetti`, move?.ok === true && fx.canvases === 1 && fx.kind === "confetti" && fx.gentle === "0" && fx.raf && fx.particles === classicParticles[P] && fx.cascade === "16" && fx.cards === 16 && fx.pe === "none", `${note(fx)} move ${move?.ok}`);
+  const stack = await page.evaluate(() => {
+    const canvas = document.querySelector('canvas[data-testid="win-fx"]');
+    const overlay = document.getElementById("overlay");
+    return {
+      canvas: canvas ? Number(getComputedStyle(canvas).zIndex) : -1,
+      overlay: overlay ? Number(getComputedStyle(overlay).zIndex) : -1,
+    };
+  });
+  ok(`${P} fireworks sit under the win dialog`, stack.canvas >= 1 && stack.canvas < stack.overlay, JSON.stringify(stack));
   const hit = await hitButton(page, "again");
   ok(`${P} e play again is clickable`, hit.pe === "none" && hit.hit, JSON.stringify(hit));
   await page.locator('[data-testid="win-modal"] [data-act="again"]').click();
@@ -252,7 +277,7 @@ for (const P of ["desktop", "phone"]) {
     await winKlondike(page, { drawCount: 3 });
     await page.waitForTimeout(200);
     fx = await readFx(page);
-    ok("b klondike draw 3 is both", fx.kind === "both" && fx.canvases === 1 && fx.particles === 90 + 5 + 5 * 36, note(fx));
+    ok("b klondike draw 3 is both", fx.kind === "both" && fx.canvases === 1 && fx.particles === bothParticles, note(fx));
     await page.evaluate(() => window.dispatchEvent(new PopStateEvent("popstate")));
     await page.waitForTimeout(250);
     fx = await readFx(page);
@@ -328,6 +353,10 @@ for (const P of ["desktop", "phone"]) {
   const fx = await readFx(page);
   const dailyOn = await page.evaluate(() => window.__solitaire.getState().daily);
   ok("b daily deal fireworks", daily?.ok === true && !!dailyOn && fx.kind === "fireworks" && fx.canvases === 1 && fx.game === "klondike", `${note(fx)} daily ${dailyOn || ""}`);
+  const daily3 = await winKlondike(page, { keepDaily: "2026-11-20", drawCount: 3 });
+  await page.waitForTimeout(200);
+  const fx3 = await readFx(page);
+  ok("b daily draw 3 is both", daily3?.ok === true && fx3.kind === "both" && fx3.canvases === 1 && fx3.particles === bothParticles, `${note(fx3)} ${daily3?.reason || ""}`);
   ok("h no console errors (daily)", !page.errs.length, page.errs.join(" | "));
   await ctx.close();
 }
@@ -351,7 +380,7 @@ for (const P of ["desktop", "phone"]) {
     const moved = await winKlondike(page, { pick: "2026-11-18" });
     await page.waitForTimeout(250);
     const fx = await readFx(page);
-    ok("b grok pick is both", moved?.ok === true && fx.kind === "both" && fx.canvases === 1 && fx.particles === 90 + 5 + 5 * 36, `${note(fx)} ${moved?.reason || ""}`);
+    ok("b grok pick is both", moved?.ok === true && fx.kind === "both" && fx.canvases === 1 && fx.particles === bothParticles, `${note(fx)} ${moved?.reason || ""}`);
   }
   ok("h no console errors (pick)", !page.errs.length, page.errs.join(" | "));
   await ctx.close();

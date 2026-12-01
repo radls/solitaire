@@ -225,9 +225,59 @@ describe("sort, filter and summary", () => {
     expect(ids(filterEntries(rows))).toHaveLength(5);
   });
 
-  it("summarizes games, wins, best and worst winning time", () => {
-    expect(summarize(rows)).toEqual({ games: 5, wins: 3, bestTimeMs: 45_000, worstTimeMs: 200_000 });
-    expect(summarize([])).toEqual({ games: 0, wins: 0, bestTimeMs: null, worstTimeMs: null });
-    expect(summarize([rows[3]])).toEqual({ games: 1, wins: 0, bestTimeMs: null, worstTimeMs: null });
+  it("summarizes games, wins, best winning time and least winning moves", () => {
+    expect(summarize(rows)).toEqual({ games: 5, wins: 3, bestTimeMs: 45_000, leastMoves: 60 });
+    expect(summarize([])).toEqual({ games: 0, wins: 0, bestTimeMs: null, leastMoves: null });
+    expect(summarize([rows[3]])).toEqual({ games: 1, wins: 0, bestTimeMs: null, leastMoves: null });
+    expect(summarize(rows).leastMoves).not.toBe(3);
+  });
+
+  it("least moves follows the rows it is given, and a loss with fewer moves does not count", () => {
+    expect(summarize(filterEntries(rows, { game: "klondike" })).leastMoves).toBe(120);
+    expect(summarize(filterEntries(rows, { game: "freecell" })).leastMoves).toBe(80);
+    expect(summarize(filterEntries(rows, { game: "golf", winsOnly: true })).leastMoves).toBe(null);
+    expect(summarize(filterEntries(rows, { winsOnly: true })).leastMoves).toBe(60);
+    expect(summarize(filterEntries(rows, { game: "kings" })).leastMoves).toBe(60);
+  });
+});
+
+describe("two tabs share one history store", () => {
+  it("keeps both deals when each tab writes a different id", () => {
+    const shared = memoryStorage();
+    recordDealEnd(entry({ id: "tab-a", moves: 30, at: "2026-11-02T00:00:00.000Z" }), shared);
+    recordDealEnd(entry({ id: "tab-b", moves: 14, won: false, end: "abandon", at: "2026-11-02T01:00:00.000Z" }), shared);
+    expect(loadHistory(shared).map((row) => row.id)).toEqual(["tab-a", "tab-b"]);
+  });
+
+  it("re-reads before writing so a row the other tab stored is kept, ordered by time", () => {
+    const shared = memoryStorage();
+    recordDealEnd(entry({ id: "tab-a", moves: 30, at: "2026-11-02T00:00:00.000Z" }), shared);
+    const other = entry({ id: "tab-b", moves: 8, at: "2026-11-01T00:00:00.000Z" });
+    const rows = JSON.parse(shared.getItem(HISTORY_KEY));
+    rows.push(other);
+    shared.setItem(HISTORY_KEY, JSON.stringify(rows));
+    recordDealEnd(entry({ id: "tab-c", moves: 18, at: "2026-11-03T00:00:00.000Z" }), shared);
+    expect(loadHistory(shared).map((row) => row.id)).toEqual(["tab-b", "tab-a", "tab-c"]);
+  });
+
+  it("does not let a later loss replace a win the other tab already stored", () => {
+    const shared = memoryStorage();
+    const win = entry({ id: "shared-deal", won: true, end: "win", moves: 40, timeMs: 80_000, at: "2026-11-02T00:00:00.000Z" });
+    shared.setItem(HISTORY_KEY, JSON.stringify([win]));
+    recordDealEnd(entry({
+      id: "shared-deal", won: false, end: "abandon", moves: 44, timeMs: 90_000, at: "2026-11-02T01:00:00.000Z",
+    }), shared);
+    expect(loadHistory(shared)[0]).toMatchObject({ id: "shared-deal", won: true, end: "win", moves: 40 });
+  });
+
+  it("lets a later win replace a loss the other tab stored for the same deal", () => {
+    const shared = memoryStorage();
+    shared.setItem(HISTORY_KEY, JSON.stringify([
+      entry({ id: "shared-deal", won: false, end: "stuck", moves: 12, at: "2026-11-01T00:00:00.000Z" }),
+    ]));
+    recordDealEnd(entry({ id: "shared-deal", won: true, end: "win", moves: 48, at: "2026-11-01T02:00:00.000Z" }), shared);
+    const rows = loadHistory(shared);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ won: true, end: "win", moves: 48 });
   });
 });

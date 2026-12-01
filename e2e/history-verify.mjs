@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
 
 import { sortEntries, summarize } from "../src/history.js";
-import { formatDuration } from "../src/history-format.js";
+import { formatDuration, formatEntryDate } from "../src/history-format.js";
 
 const BASE = process.env.BASE || "http://127.0.0.1:4173/solitaire/";
 const SHOTS = process.env.SHOTS_DIR || "/tmp/solitaire-history";
@@ -217,6 +217,12 @@ async function runViewport(P) {
     });
     ok(`${P} picker has no horizontal overflow`, pickerFit.h, JSON.stringify(pickerFit));
     ok(`${P} picker fits the viewport`, pickerFit.v && pickerFit.versionBottom <= pickerFit.height + 1 && pickerFit.linkRight <= pickerFit.width + 1 && pickerFit.historyRight <= pickerFit.width + 1, JSON.stringify(pickerFit));
+    const historyLink = await page.evaluate(() => {
+      const node = document.querySelector("[data-testid='open-history']");
+      const box = node.getBoundingClientRect();
+      return { w: box.width, h: box.height, font: parseFloat(getComputedStyle(node).fontSize) };
+    });
+    ok(`${P} history link is at least 44px with 16px text`, historyLink.w >= 44 && historyLink.h >= 44 && historyLink.font >= 16, JSON.stringify(historyLink));
     await page.screenshot({ path: `${SHOTS}/picker-${P}.png` });
 
     const before = (await historyOf(page)).length;
@@ -480,6 +486,31 @@ async function runViewport(P) {
       return window.__solitaire.game() === "history" && prefs.lastGame !== "history" && document.body.dataset.game === "history" && document.getElementById("game-kicker")?.textContent === "History";
     }));
     ok(`${P} title is focused on open`, await page.evaluate(() => document.activeElement?.id === "history-title"));
+    const dialog = await page.evaluate(() => {
+      const node = document.querySelector("[data-testid='history']");
+      const home = document.querySelector("[data-testid='btn-home']");
+      const theme = document.querySelector("[data-testid='btn-theme']");
+      const header = document.querySelector("header.topbar");
+      const footer = document.querySelector("footer.status");
+      const before = document.activeElement;
+      home?.focus();
+      const homeTook = document.activeElement === home;
+      theme?.focus();
+      const themeTook = document.activeElement === theme;
+      try { before?.focus(); } catch { /* title stays focused when the header is inert */ }
+      return {
+        role: node?.getAttribute("role") || "",
+        modal: node?.getAttribute("aria-modal") || "",
+        labelled: node?.getAttribute("aria-labelledby") || "",
+        headerInert: header?.hasAttribute("inert") === true,
+        footerInert: footer?.hasAttribute("inert") === true,
+        homeInTree: home?.closest("[inert]") != null,
+        themeInTree: theme?.closest("[inert]") != null,
+        homeTook,
+        themeTook,
+      };
+    });
+    ok(`${P} history is a modal dialog and the header is inert`, dialog.role === "dialog" && dialog.modal === "true" && dialog.labelled === "history-title" && dialog.headerInert && dialog.footerInert && dialog.homeInTree && dialog.themeInTree && !dialog.homeTook && !dialog.themeTook, JSON.stringify(dialog));
 
     const stored = await historyOf(page);
     const sum = summarize(stored);
@@ -487,14 +518,24 @@ async function runViewport(P) {
       games: document.querySelector("[data-testid='history-games']")?.textContent,
       wins: document.querySelector("[data-testid='history-wins']")?.textContent,
       best: document.querySelector("[data-testid='history-best']")?.textContent,
-      worst: document.querySelector("[data-testid='history-worst']")?.textContent,
+      least: document.querySelector("[data-testid='history-least-moves']")?.textContent,
+      worstGone: document.querySelector("[data-testid='history-worst']") == null,
+      label: document.querySelector("[data-testid='history-least-moves']")?.previousElementSibling?.textContent || "",
     }));
-    ok(`${P} summary matches every stored game`, summaryText.games === String(sum.games) && summaryText.wins === String(sum.wins) && summaryText.best === formatDuration(sum.bestTimeMs) && summaryText.worst === formatDuration(sum.worstTimeMs), JSON.stringify(summaryText));
+    const leastText = sum.leastMoves == null ? "\u2014" : String(sum.leastMoves);
+    ok(`${P} summary matches every stored game`, summaryText.games === String(sum.games) && summaryText.wins === String(sum.wins) && summaryText.best === formatDuration(sum.bestTimeMs) && summaryText.least === leastText && summaryText.worstGone && summaryText.label === "Least moves", JSON.stringify(summaryText));
 
     const headers = await page.locator("[data-testid='history-table'] th").evaluateAll((nodes) => nodes.map((th) => ({ text: th.textContent, scope: th.getAttribute("scope") })));
     ok(`${P} table headers`, headers.map((h) => h.text).join("|") === "Date|Game|Result|Time|Moves" && headers.every((h) => h.scope === "col"), JSON.stringify(headers));
     const domRows = await readTable(page);
     ok(`${P} one row per stored deal`, domRows.length === stored.length && domRows.map((r) => r.id).join() === sortEntries(stored, "newest").map((r) => r.id).join());
+    ok(`${P} dates include the year`, domRows.length > 0 && domRows.every((row) => {
+      const entry = stored.find((item) => item.id === row.id);
+      if (!entry) return false;
+      const expected = formatEntryDate(entry.at).replace(/\u202f/g, " ");
+      const shown = row.text.replace(/\u202f/g, " ");
+      return shown.includes(expected) && /\d{4}/.test(expected);
+    }));
     ok(`${P} row text comes from the labels`, domRows.every((row) => {
       const entry = stored.find((item) => item.id === row.id);
       if (!entry) return false;
@@ -588,9 +629,34 @@ async function runViewport(P) {
     }
     ok(`${P} tab reaches filter, wins, clear and the list`, ["history-filter-game", "history-wins-only", "history-clear"].every((id) => reached.includes(id)) && reached.some((name) => String(name).includes("history-scroll")), reached.join(" > "));
 
+    await page.locator(".history-scroll").focus();
+    await page.keyboard.press("Tab");
+    const trapped = await page.evaluate(() => {
+      const node = document.querySelector("[data-testid='history']");
+      return node?.contains(document.activeElement) && document.activeElement?.getAttribute("data-testid") === "history-back";
+    });
+    ok(`${P} tab stays inside the history dialog`, trapped);
+    await page.locator("[data-testid='history-back']").focus();
+    await page.keyboard.press("Shift+Tab");
+    ok(`${P} shift-tab stays inside the history dialog`, await page.evaluate(() => document.activeElement?.classList?.contains("history-scroll") === true));
+
     await page.keyboard.press("Escape");
     await page.waitForSelector("[data-testid='picker']");
-    ok(`${P} escape closes history onto the picker`, (await page.evaluate(() => window.__solitaire.game())) === null && (await page.evaluate(() => document.activeElement?.getAttribute("data-testid") === "open-history")));
+    const closed = await page.evaluate(() => {
+      const focus = document.activeElement?.getAttribute("data-testid") || "";
+      const header = document.querySelector("header.topbar");
+      const home = document.querySelector("[data-testid='btn-home']");
+      home?.focus();
+      const homeTook = document.activeElement === home;
+      document.querySelector("[data-testid='open-history']")?.focus();
+      return {
+        game: window.__solitaire.game(),
+        focus,
+        headerInert: header?.hasAttribute("inert") === true,
+        homeTook,
+      };
+    });
+    ok(`${P} escape closes history onto the picker`, closed.game === null && closed.focus === "open-history" && !closed.headerInert && closed.homeTook, JSON.stringify(closed));
     await press(page, page.locator("[data-testid='open-history']"), touch);
     await page.waitForSelector("[data-testid='history-back']");
     await press(page, page.locator("[data-testid='history-back']"), touch);
@@ -701,6 +767,130 @@ async function runViewport(P) {
   }
 }
 
+function seedEntry(partial) {
+  return {
+    id: partial.id,
+    at: partial.at,
+    game: partial.game,
+    variant: partial.variant ?? null,
+    won: partial.won === true,
+    end: partial.won === true ? "win" : (partial.end || "abandon"),
+    timeMs: partial.timeMs,
+    moves: partial.moves,
+    score: partial.score ?? null,
+    daily: false,
+  };
+}
+
+/** Three wins with different move counts, plus losses that used fewer moves. */
+const LEAST_SEED = [
+  seedEntry({ id: "win-kl-100", at: "2026-06-15T16:00:00.000Z", game: "klondike", variant: "draw1", won: true, moves: 100, timeMs: 180000 }),
+  seedEntry({ id: "win-kl-42", at: "2026-06-15T18:00:00.000Z", game: "klondike", variant: "draw1", won: true, moves: 42, timeMs: 90000 }),
+  seedEntry({ id: "win-fc-77", at: "2026-06-16T16:00:00.000Z", game: "freecell", won: true, moves: 77, timeMs: 70000 }),
+  seedEntry({ id: "loss-kl-7", at: "2026-06-16T18:00:00.000Z", game: "klondike", variant: "draw1", won: false, end: "abandon", moves: 7, timeMs: 20000 }),
+  seedEntry({ id: "loss-golf-5", at: "2026-06-17T16:00:00.000Z", game: "golf", won: false, end: "stuck", moves: 5, timeMs: 15000, score: 12 }),
+];
+
+async function leastText(page) {
+  return (await page.locator("[data-testid='history-least-moves']").textContent())?.replace(/\s/g, "") ?? "";
+}
+
+async function runLeastMoves() {
+  const [ctx, page] = await newPage("desktop");
+  try {
+    await page.addInitScript((rows) => {
+      localStorage.setItem("grok-solitaire:history", JSON.stringify(rows));
+    }, LEAST_SEED);
+    await boot(page);
+    const dismiss = page.locator("[data-testid='install-dismiss']");
+    if (await dismiss.isVisible().catch(() => false)) await dismiss.click();
+    await press(page, page.locator("[data-testid='open-history']"), false);
+    await page.waitForSelector("#history-title");
+    const dash = "\u2014";
+    const listed = await page.evaluate(() => [...document.querySelectorAll("[data-testid='history-row']")].map((tr) => ({
+      id: tr.dataset.id,
+      result: tr.dataset.result,
+      moves: Number(tr.querySelector(".history-moves")?.textContent),
+      date: tr.querySelector(".history-date")?.textContent || "",
+    })));
+    ok("least-moves seed lists the 7-move loss", listed.some((row) => row.id === "loss-kl-7" && row.moves === 7 && row.result !== "win"), JSON.stringify(listed));
+    ok("least-moves seed lists the 5-move loss", listed.some((row) => row.id === "loss-golf-5" && row.moves === 5), JSON.stringify(listed));
+    ok("least moves is the minimum over wins", (await leastText(page)) === "42", await leastText(page));
+    const years = await page.evaluate(() => [...document.querySelectorAll(".history-date")].map((node) => node.textContent || ""));
+    ok("seeded dates include the year", years.length >= 3 && years.every((text) => /\b2026\b/.test(text.replace(/\u202f/g, " "))), years.join(" | "));
+
+    await page.selectOption("[data-testid='history-filter-game']", "klondike");
+    await page.waitForTimeout(50);
+    ok("klondike filter least moves ignores the shorter loss", (await leastText(page)) === "42", await leastText(page));
+    await page.selectOption("[data-testid='history-filter-game']", "freecell");
+    await page.waitForTimeout(50);
+    ok("freecell filter least moves is that win", (await leastText(page)) === "77", await leastText(page));
+    await page.selectOption("[data-testid='history-filter-game']", "golf");
+    await page.waitForTimeout(50);
+    ok("a filter with only a loss shows an em dash", (await leastText(page)) === dash, await leastText(page));
+    await page.selectOption("[data-testid='history-filter-game']", "kings");
+    await page.waitForTimeout(50);
+    ok("a filter with no wins shows an em dash", (await leastText(page)) === dash, await leastText(page));
+    await page.selectOption("[data-testid='history-filter-game']", "all");
+    await page.locator("[data-testid='history-wins-only']").check();
+    await page.waitForTimeout(50);
+    const winsOnlyRows = await readTable(page);
+    ok("wins only keeps least moves on the wins", (await leastText(page)) === "42" && winsOnlyRows.length === 3 && winsOnlyRows.every((row) => row.result === "win"), `${await leastText(page)} n=${winsOnlyRows.length}`);
+    ok("least-moves page has no console errors", page.errs.length === 0, page.errs.slice(0, 3).join(" | "));
+  } finally {
+    await ctx.close();
+  }
+}
+
+async function runTwoTabs() {
+  const ctx = await browser.newContext(VPS.desktop);
+  await ctx.addInitScript(() => {
+    localStorage.setItem("grok-solitaire:theme-migration", "classic-1");
+    localStorage.setItem("grok-solitaire:table", "classic-felt");
+  });
+  const pageB = await ctx.newPage();
+  const pageA = await ctx.newPage();
+  for (const page of [pageA, pageB]) {
+    page.errs = [];
+    page.on("pageerror", (error) => page.errs.push(error.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") page.errs.push(msg.text());
+    });
+    page.on("request", (req) => allRequests.push(req.url()));
+    page.setDefaultTimeout(12000);
+  }
+  try {
+    await boot(pageB);
+    await boot(pageA);
+    await openGame(pageB, "freecell", false);
+    const idB = await pageB.evaluate(() => {
+      const state = window.__solitaire.getState();
+      state.moves = 4;
+      window.__solitaire.setState(state);
+      return state.dealId;
+    });
+    await home(pageB);
+    await press(pageB, pageB.locator("[data-testid='open-history']"), false);
+    await pageB.waitForSelector(`[data-testid='history-row'][data-id="${idB}"]`);
+    ok("tab B history shows the deal it recorded", typeof idB === "string" && idB.length > 0, String(idB));
+
+    await openGame(pageA, "klondike", false);
+    await stock(pageA, false);
+    const idA = await pageA.evaluate(() => window.__solitaire.getState().dealId);
+    ok("tab A recorded a different deal", typeof idA === "string" && idA !== idB, String(idA));
+    await home(pageA);
+    await pageB.waitForSelector(`[data-testid='history-row'][data-id="${idA}"]`, { timeout: 5000 });
+    const stored = await historyOf(pageA);
+    const ids = stored.map((row) => row.id);
+    const shown = await pageB.evaluate(() => [...document.querySelectorAll("[data-testid='history-row']")].map((tr) => tr.dataset.id));
+    ok("both tabs' deals survive in storage", ids.includes(idA) && ids.includes(idB), ids.join(","));
+    ok("the open history screen refreshes from the storage event", shown.includes(idA) && shown.includes(idB), shown.join(","));
+    ok("two tabs have no console errors", pageA.errs.length === 0 && pageB.errs.length === 0, [...pageA.errs, ...pageB.errs].slice(0, 4).join(" | "));
+  } finally {
+    await ctx.close();
+  }
+}
+
 try {
   for (const P of ["desktop", "phone"]) {
     try {
@@ -708,6 +898,16 @@ try {
     } catch (error) {
       ok(`${P} suite`, false, error?.stack?.split("\n").slice(0, 6).join(" | ") || String(error));
     }
+  }
+  try {
+    await runLeastMoves();
+  } catch (error) {
+    ok("least-moves suite", false, error?.stack?.split("\n").slice(0, 6).join(" | ") || String(error));
+  }
+  try {
+    await runTwoTabs();
+  } catch (error) {
+    ok("two-tab suite", false, error?.stack?.split("\n").slice(0, 6).join(" | ") || String(error));
   }
   const off = allRequests.filter((url) => {
     const host = hostOf(url);

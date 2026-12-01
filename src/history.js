@@ -93,25 +93,44 @@ function saveHistory(entries, storage) {
   }
 }
 
+function byAt(a, b) {
+  if (a.at < b.at) return -1;
+  if (a.at > b.at) return 1;
+  return 0;
+}
+
 /**
- * Add a deal's ending, or update the row it already has. Returns the list.
+ * Merge one ending into a list. Returns null when the row must not change.
  * A win is final. A later win replaces an earlier loss for the same deal.
  * Two losses for one deal only update when the move count moved, and an
  * abandon never downgrades a "stuck" row at the same move count.
+ * The list is ordered by `at` (oldest first) and capped at HISTORY_CAP.
+ */
+function mergeEntry(entries, next) {
+  const list = entries.slice();
+  const index = list.findIndex((row) => row.id === next.id);
+  if (index >= 0) {
+    const prev = list[index];
+    if (prev.won) return null;
+    if (!next.won && prev.moves === next.moves) return null;
+    list.splice(index, 1);
+  }
+  list.push(next);
+  list.sort(byAt);
+  return list.length > HISTORY_CAP ? list.slice(-HISTORY_CAP) : list;
+}
+
+/**
+ * Add a deal's ending, or update the row it already has. Returns the list.
+ * Storage is read again immediately before the write and merged by deal id,
+ * so a row another tab saved is kept.
  */
 export function recordDealEnd(candidate, storage = defaultStorage()) {
   const next = normalizeEntry(candidate);
-  const entries = loadHistory(storage);
-  if (!next || next.moves < 1) return entries;
-  const at = entries.findIndex((row) => row.id === next.id);
-  if (at >= 0) {
-    const prev = entries[at];
-    if (prev.won) return entries;
-    if (!next.won && prev.moves === next.moves) return entries;
-    entries.splice(at, 1);
-  }
-  entries.push(next);
-  const kept = entries.slice(-HISTORY_CAP);
+  if (!next || next.moves < 1) return loadHistory(storage);
+  const fresh = loadHistory(storage);
+  const kept = mergeEntry(fresh, next);
+  if (!kept) return fresh;
   saveHistory(kept, storage);
   return kept;
 }
@@ -157,14 +176,15 @@ export function filterEntries(entries, { game = "all", winsOnly = false } = {}) 
   return entries.filter((row) => (game === "all" || row.game === game) && (!winsOnly || row.won));
 }
 
-/** Best and worst time are taken over wins only. */
+/** Best time and least moves are taken over wins only. Losses never count. */
 export function summarize(entries) {
   const wins = entries.filter((row) => row.won);
   const times = wins.map((row) => row.timeMs);
+  const moves = wins.map((row) => row.moves);
   return {
     games: entries.length,
     wins: wins.length,
     bestTimeMs: times.length ? Math.min(...times) : null,
-    worstTimeMs: times.length ? Math.max(...times) : null,
+    leastMoves: moves.length ? Math.min(...moves) : null,
   };
 }

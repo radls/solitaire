@@ -19,13 +19,13 @@ export function formatDuration(ms) {
 }
 
 /**
- * Short local stamp, e.g. "Nov 26, 1:43 PM".
+ * Local stamp with the year, e.g. "Nov 26, 2026, 1:43 PM".
  * `locale` and `tz` are optional and passed straight to Intl.
  */
 export function formatEntryDate(iso, locale, tz) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return DASH;
-  const options = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
+  const options = { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" };
   if (tz) options.timeZone = tz;
   return new Intl.DateTimeFormat(locale, options).format(date);
 }

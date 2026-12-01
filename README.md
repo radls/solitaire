@@ -79,6 +79,7 @@ In-progress games and stats are stored in `localStorage`:
 | `grok-solitaire:table-last` | Last session table, so Random does not repeat immediately |
 | `grok-solitaire:table-note` | `pending` or `dismissed` for the "New: table themes" opt-in note |
 | `grok-solitaire:tip` | Once-a-day tip reminder, `ctaDay` as a local `YYYY-MM-DD` |
+| `grok-solitaire:history` | Finished and abandoned deals (date, game, result, time, moves, and a daily flag). Capped at 200. Stored only on this device. Cleared by Clear history. |
 
 Each move, undo, and new deal is written immediately. Opening a game resumes its saved deal. A reload with no `game`, `seed`, `draw`, or `daily` parameter returns to `lastGame` when that deal is unfinished and already has a move. Any other cold load opens the Games picker. `?game=`, `?seed=`, `?draw=`, and `?daily=1` still open a game directly.
 

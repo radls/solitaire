@@ -2,7 +2,7 @@
  * Game history screen. Reads and clears only the history key.
  * Rows are built with DOM APIs so stored text never goes through innerHTML.
  */
-import { clearHistory, filterEntries, loadHistory, sortEntries, summarize } from "./history.js";
+import { HISTORY_KEY, clearHistory, filterEntries, loadHistory, sortEntries, summarize } from "./history.js";
 import { formatDuration, formatEntryDate, gameLabel, resultLabel, scoreLabel } from "./history-format.js";
 
 const SORTS = [
@@ -50,7 +50,13 @@ export function mountHistory({ container, onClose, storage } = {}) {
     return { unmount() {} };
   }
 
-  const root = el("div", { class: "history", "data-testid": "history" });
+  const root = el("div", {
+    class: "history",
+    "data-testid": "history",
+    role: "dialog",
+    "aria-modal": "true",
+    "aria-labelledby": "history-title",
+  });
   const head = el("div", { class: "history-head" });
   const title = el("h2", { id: "history-title", class: "history-title", tabindex: "-1", text: "Game history" });
   const back = el("button", { type: "button", class: "btn history-back", "data-testid": "history-back", text: "Back" });
@@ -60,12 +66,12 @@ export function mountHistory({ container, onClose, storage } = {}) {
   const gamesDd = el("dd", { "data-testid": "history-games", text: "0" });
   const winsDd = el("dd", { "data-testid": "history-wins", text: "0" });
   const bestDd = el("dd", { "data-testid": "history-best", text: "\u2014" });
-  const worstDd = el("dd", { "data-testid": "history-worst", text: "\u2014" });
+  const leastDd = el("dd", { "data-testid": "history-least-moves", text: "\u2014" });
   for (const [label, dd] of [
     ["Games", gamesDd],
     ["Wins", winsDd],
     ["Best time", bestDd],
-    ["Worst time", worstDd],
+    ["Least moves", leastDd],
   ]) {
     const item = el("div");
     item.append(el("dt", { text: label }), dd);
@@ -131,9 +137,24 @@ export function mountHistory({ container, onClose, storage } = {}) {
   }
 
   function focusables(modal) {
-    return [...modal.querySelectorAll("button, [href], input, select, textarea")].filter(
+    return [...modal.querySelectorAll("button, [href], input, select, textarea, [tabindex]")].filter(
       (node) => !node.disabled && node.tabIndex !== -1,
     );
+  }
+
+  const inertHeld = [];
+  function holdBackground() {
+    const selectors = ["header.topbar", "footer.status", "#thumb-bar", "#install-hint", "#drag-layer"];
+    for (const sel of selectors) {
+      const node = document.querySelector(sel);
+      if (!node || node.hasAttribute("inert")) continue;
+      node.setAttribute("inert", "");
+      inertHeld.push(node);
+    }
+  }
+  function releaseBackground() {
+    for (const node of inertHeld) node.removeAttribute("inert");
+    inertHeld.length = 0;
   }
 
   function openConfirm() {
@@ -175,16 +196,15 @@ export function mountHistory({ container, onClose, storage } = {}) {
   function render() {
     const all = loadHistory(storage);
     const totals = summarize(all);
+    const view = filterEntries(all, { game: game.value || "all", winsOnly: wins.checked });
+    const stats = summarize(view);
     gamesDd.textContent = String(totals.games);
     winsDd.textContent = String(totals.wins);
-    bestDd.textContent = formatDuration(totals.bestTimeMs);
-    worstDd.textContent = formatDuration(totals.worstTimeMs);
+    bestDd.textContent = formatDuration(stats.bestTimeMs);
+    leastDd.textContent = stats.leastMoves == null ? "\u2014" : String(stats.leastMoves);
     clearBtn.disabled = all.length === 0;
 
-    const shown = sortEntries(
-      filterEntries(all, { game: game.value || "all", winsOnly: wins.checked }),
-      sort.value || "newest",
-    );
+    const shown = sortEntries(view, sort.value || "newest");
     count.textContent = `Showing ${shown.length} of ${all.length} games`;
 
     tbody.replaceChildren();
@@ -250,23 +270,31 @@ export function mountHistory({ container, onClose, storage } = {}) {
     return tr;
   }
 
+  function trapTab(scope, event) {
+    const items = focusables(scope);
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    const outside = !scope.contains(active);
+    if (event.shiftKey && (active === first || outside || active === title)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (active === last || outside)) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
   function onKey(event) {
     if (!alive) return;
     if (confirmOpen && event.key === "Tab") {
       const modal = document.querySelector("[data-testid='history-clear-confirm']");
-      const items = modal ? focusables(modal) : [];
-      if (!items.length) return;
-      const first = items[0];
-      const last = items[items.length - 1];
-      const active = document.activeElement;
-      const outside = !modal.contains(active);
-      if (event.shiftKey && (active === first || outside)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (active === last || outside)) {
-        event.preventDefault();
-        first.focus();
-      }
+      if (modal) trapTab(modal, event);
+      return;
+    }
+    if (!confirmOpen && event.key === "Tab") {
+      trapTab(root, event);
       return;
     }
     if (event.key !== "Escape") return;
@@ -289,7 +317,13 @@ export function mountHistory({ container, onClose, storage } = {}) {
     openConfirm();
   }, { signal });
   document.addEventListener("keydown", onKey, { signal });
+  window.addEventListener("storage", (event) => {
+    if (!alive) return;
+    if (event.key !== HISTORY_KEY && event.key !== null) return;
+    render();
+  }, { signal });
 
+  holdBackground();
   render();
   try {
     title.focus({ preventScroll: true });
@@ -301,6 +335,7 @@ export function mountHistory({ container, onClose, storage } = {}) {
     unmount() {
       alive = false;
       ac.abort();
+      releaseBackground();
       closeConfirm();
       if (container.contains(root)) container.replaceChildren();
     },

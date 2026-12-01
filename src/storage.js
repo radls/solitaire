@@ -1,7 +1,10 @@
-const KEY = "grok-solitaire-v1";
-const FREECELL_KEY = "grok-solitaire:freecell";
-const GOLF_KEY = "grok-solitaire:golf";
-const KINGS_KEY = "grok-solitaire:kings";
+import { readRev } from "./save-sync.js";
+
+export const KLONDIKE_KEY = "grok-solitaire-v1";
+export const FREECELL_KEY = "grok-solitaire:freecell";
+export const GOLF_KEY = "grok-solitaire:golf";
+export const KINGS_KEY = "grok-solitaire:kings";
+const KEY = KLONDIKE_KEY;
 const PREFS_KEY = "grok-solitaire:prefs";
 export const THEME_MIGRATION_KEY = "grok-solitaire:theme-migration";
 export const THEME_MIGRATION_VERSION = "classic-1";
@@ -22,6 +25,7 @@ const defaultData = () => ({
     dailyLast: null,
   },
   saved: null,
+  rev: 0,
 });
 
 export function load() {
@@ -32,6 +36,7 @@ export function load() {
     return {
       ...defaultData(),
       ...parsed,
+      rev: readRev(parsed),
       stats: { ...defaultData().stats, ...(parsed.stats ?? {}) },
     };
   } catch {
@@ -61,6 +66,7 @@ const defaultFreeCell = () => ({
     dailyBest: 0,
     dailyLast: null,
   },
+  rev: 0,
 });
 
 export function loadFreeCell() {
@@ -77,6 +83,7 @@ export function loadFreeCell() {
       dailySaved: parsed.dailySaved ?? null,
       active: parsed.active === "daily" ? "daily" : "casual",
       cardBack: typeof parsed.cardBack === "string" ? parsed.cardBack : null,
+      rev: readRev(parsed),
     };
   } catch {
     return defaultFreeCell();
@@ -96,6 +103,7 @@ export function saveFreeCell(data) {
         dailySaved: data.dailySaved ?? null,
         active: data.active === "daily" ? "daily" : "casual",
         cardBack: typeof data.cardBack === "string" ? data.cardBack : null,
+        rev: readRev(data),
       }),
     );
   } catch {
@@ -107,6 +115,7 @@ const defaultGolf = () => ({
   state: null,
   history: [],
   stats: { played: 0, cleared: 0, bestScore: null, streak: 0, bestStreak: 0, dailyStreak: 0, dailyBest: 0, dailyLast: null },
+  rev: 0,
 });
 
 export function loadGolf() {
@@ -123,6 +132,7 @@ export function loadGolf() {
       dailySaved: parsed.dailySaved ?? null,
       active: parsed.active === "daily" ? "daily" : "casual",
       cardBack: typeof parsed.cardBack === "string" ? parsed.cardBack : null,
+      rev: readRev(parsed),
     };
   } catch {
     return defaultGolf();
@@ -142,6 +152,7 @@ export function saveGolf(data) {
         dailySaved: data.dailySaved ?? null,
         active: data.active === "daily" ? "daily" : "casual",
         cardBack: typeof data.cardBack === "string" ? data.cardBack : null,
+        rev: readRev(data),
       }),
     );
   } catch {
@@ -163,6 +174,7 @@ const defaultKings = () => ({
     dailyBest: 0,
     dailyLast: null,
   },
+  rev: 0,
 });
 
 export function loadKings() {
@@ -179,6 +191,7 @@ export function loadKings() {
       dailySaved: parsed.dailySaved ?? null,
       active: parsed.active === "daily" ? "daily" : "casual",
       cardBack: typeof parsed.cardBack === "string" ? parsed.cardBack : null,
+      rev: readRev(parsed),
     };
   } catch {
     return defaultKings();
@@ -198,6 +211,7 @@ export function saveKings(data) {
         dailySaved: data.dailySaved ?? null,
         active: data.active === "daily" ? "daily" : "casual",
         cardBack: typeof data.cardBack === "string" ? data.cardBack : null,
+        rev: readRev(data),
       }),
     );
   } catch {

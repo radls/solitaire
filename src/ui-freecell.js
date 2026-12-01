@@ -20,7 +20,8 @@ import {
 } from "./game/freecell.js";
 import { meterElapsed, restoreClock, syncClock, undoAfterEndBlocked } from "./game/clock.js";
 import { resumeAudio, sounds } from "./audio.js";
-import { loadFreeCell, loadPrefs, markPickDone, saveFreeCell, savePrefs } from "./storage.js";
+import { FREECELL_KEY, loadFreeCell, loadPrefs, markPickDone, saveFreeCell, savePrefs } from "./storage.js";
+import { createSaveSync } from "./save-sync.js";
 import { offerInstallHint } from "./install-hint.js";
 import { paintDragTilt, shakeMoved } from "./motion.js";
 import { createSlides } from "./slide.js";
@@ -106,6 +107,9 @@ export function mount(options = {}) {
   };
 
   const saved = loadFreeCell();
+  const sync = createSaveSync({ key: FREECELL_KEY });
+  sync.note(saved.rev);
+  let holdWrite = false;
   const slots0 = takeSlots(saved, { nested: false });
   const session = {
     state: null,
@@ -191,15 +195,94 @@ export function mount(options = {}) {
   let alive = true;
 
   const historyTracker = createDealTracker({ game: "freecell" });
+  let adopting = false;
 
-  function persist() {
+  function closeStaleModal(prev) {
+    if (!session.modal || session.modal === "help") return;
+    const now = session.state;
+    const same = !!(prev?.dealId && now?.dealId && prev.dealId === now.dealId);
+    const won = !!(now?.won || (now && isWon(now)));
+    if (same && session.modal === "win" && won) return;
+    if (session.modal === "win" || session.modal === "confirm") hideOverlay();
+  }
+
+  function holdFresh() {
+    holdWrite = true;
+    historyTracker.rebase(null);
+    session.history = [];
+    session.selected = null;
+    session.hintMove = null;
+    session.drag = null;
+    session.clockPlayed = false;
+    session.countedPlay = false;
+    session.countedWin = false;
+    session.winShown = false;
+    session.landedId = null;
+    session.state = stampNewDeal(deal(randomDeal()));
+  }
+
+  function adoptRemote() {
+    if (adopting) return;
+    adopting = true;
+    try {
+      interruptMotion();
+      const record = loadFreeCell();
+      sync.note(record.rev);
+      const prev = session.state;
+      session.slots = takeSlots(record, { nested: false });
+      if (record.stats) session.stats = record.stats;
+      const pack = session.slots.active === "daily" ? session.slots.daily : session.slots.casual;
+      if (!pack?.state) {
+        holdFresh();
+        closeStaleModal(prev);
+        render();
+        refreshMeters();
+        return;
+      }
+      holdWrite = false;
+      adopt(pack);
+      session.selected = null;
+      session.hintMove = null;
+      session.drag = null;
+      session.clockPlayed = session.state.moves > 0 || session.history.length > 0;
+      session.countedPlay = session.state.moves > 0;
+      session.winShown = !!(session.state.won || isWon(session.state));
+      session.countedWin = session.winShown;
+      historyTracker.rebase(session.state);
+      closeStaleModal(prev);
+      render();
+      refreshMeters();
+    } finally {
+      adopting = false;
+    }
+  }
+
+  function acceptLive() {
+    if (!sync.isStale()) return true;
+    adoptRemote();
+    return false;
+  }
+
+  function persist(fromUser = false) {
+    if (!session.state) {
+      if (sync.isStale()) adoptRemote();
+      return false;
+    }
+    if (sync.isStale()) {
+      adoptRemote();
+      return false;
+    }
+    if (holdWrite && !fromUser) return false;
+    holdWrite = false;
+    const rev = sync.claim();
     historyTracker.observe(session.state);
     session.cardBack = ensureDealBack(session.cardBack);
     applyCardBack(session.cardBack);
     session.slots = placeBoard(session.slots, session.state, session.history.slice(-HISTORY_CAP), Date.now(), {
       cardBack: session.cardBack,
     });
-    saveFreeCell(flattenSlots(session.slots, { stats: session.stats }));
+    saveFreeCell({ ...flattenSlots(session.slots, { stats: session.stats }), rev });
+    return true;
   }
 
   function setStatus(text) {
@@ -548,6 +631,7 @@ export function mount(options = {}) {
   // dealNumber is set when the player asked for a specific deal (Help → Deal form); otherwise a random deal.
   function confirmNewDeal(dealNumber, extra = {}) {
     interruptMotion();
+    if (!acceptLive()) return;
     dismissWinEffects(session);
     if (extra.daily || (isDailyBoard(session.state) && !extra.pick)) {
       if (extra.pick) startPick();
@@ -597,7 +681,7 @@ export function mount(options = {}) {
     if (session.state?.daily !== key) return "";
     if (session.stats.dailyLast !== key) {
       creditDaily();
-      persist();
+      persist(true);
     }
     if (session.stats.dailyLast !== key) return "";
     return `<p class="daily-done" data-testid="daily-done">${dailyDoneText(session.stats.dailyStreak)}</p>${shareCardHTML({
@@ -640,6 +724,7 @@ export function mount(options = {}) {
   }
 
   function startDeal(dealNumber, extra = {}) {
+    if (!acceptLive()) return;
     const startingDaily = !!(extra.daily || extra.dailyKey) && !extra.pick;
     if (abandonsStreak(session.state, { toDaily: startingDaily })) session.stats.streak = 0;
     session.slots = placeBoard(session.slots, session.state, session.history, Date.now(), {
@@ -666,7 +751,7 @@ export function mount(options = {}) {
     session.state = stampNewDeal(deal(number));
     if (dailyKey) session.state.daily = dailyKey;
     if (pickKey) session.state.pick = pickKey;
-    persist();
+    persist(true);
     render();
     setStatus(`Deal #${session.state.dealNumber}.`);
   }
@@ -714,7 +799,7 @@ export function mount(options = {}) {
       session.countedWin = true;
       creditDaily();
     }
-    persist();
+    persist(true);
     sounds.win(session.muted);
     showWin();
     setStatus("All cards are home.");
@@ -722,6 +807,7 @@ export function mount(options = {}) {
 
   async function pumpAuto(token) {
     while (slides.chainIs(token) && alive && !session.state.won && !isWon(session.state)) {
+      if (!acceptLive()) break;
       const finishMode = isTriviallySolvable(session.state);
       const before = session.state;
       const result = foundationStep(before, { safeOnly: !finishMode });
@@ -731,7 +817,7 @@ export function mount(options = {}) {
       session.state = result.state;
       session.selected = null;
       session.hintMove = null;
-      persist();
+      if (!persist(true)) break;
       slides.setFast(true);
       render();
       if (session.state.won || isWon(session.state)) {
@@ -765,6 +851,7 @@ export function mount(options = {}) {
   }
 
   function commit(result, from, to) {
+    if (!acceptLive()) return false;
     if (session.animating) return false;
     if (!result.ok) {
       sounds.illegal(session.muted);
@@ -784,7 +871,7 @@ export function mount(options = {}) {
     session.state = result.state;
     session.selected = null;
     session.hintMove = null;
-    persist();
+    if (!persist(true)) return false;
     render();
     sounds.place(session.muted);
     if (session.state.won || isWon(session.state)) {
@@ -797,12 +884,14 @@ export function mount(options = {}) {
   }
 
   function tryMove(from, to) {
+    if (!acceptLive()) return false;
     if (session.animating) return false;
     const src = { ...from, count: from.count ?? 1 };
     return commit(moveCards(session.state, src, to), src, to);
   }
 
   function doDouble(from) {
+    if (!acceptLive()) return;
     if (session.animating) return;
     if ((from.count ?? 1) !== 1 || from.zone === "foundation") {
       if ((from.count ?? 1) !== 1 && from.zone !== "foundation") {
@@ -836,6 +925,7 @@ export function mount(options = {}) {
   }
 
   function doFinish() {
+    if (!acceptLive()) return;
     if (!alive || !root.overlay.hidden) return;
     if (session.state.won || isWon(session.state)) return;
     if (!isTriviallySolvable(session.state)) return;
@@ -872,6 +962,7 @@ export function mount(options = {}) {
 
   function doUndo() {
     interruptMotion();
+    if (!acceptLive()) return;
     session.landedId = null;
     if (!session.history.length || undoClosed()) return;
     const wasWin = session.countedWin && session.state.won;
@@ -886,7 +977,7 @@ export function mount(options = {}) {
       session.countedWin = false;
     }
     hideOverlay();
-    persist();
+    persist(true);
     render();
     sounds.undo(session.muted);
     setStatus("Undid the last move.");
@@ -1091,6 +1182,7 @@ export function mount(options = {}) {
   listenLayout(listen, fit);
   function doHint() {
     interruptMotion();
+    if (!acceptLive()) return null;
     const move = findHint(session.state);
     session.hintMove = move;
     render();
@@ -1173,11 +1265,26 @@ export function mount(options = {}) {
   listen(document, "visibilitychange", () => {
     syncPlayClock();
     refreshMeters();
+    if (document.visibilityState === "visible" && sync.isStale()) {
+      adoptRemote();
+      return;
+    }
     if (session.state) persist();
   });
   // Save the frozen elapsed time when the page goes away (reload, close, app switch).
+  // A newer save from another instance is adopted instead of overwritten.
   listen(window, "pagehide", () => {
-    if (session.state) persist();
+    if (session.state || sync.isStale()) persist();
+  });
+  listen(window, "pageshow", (event) => {
+    if (!event.persisted) return;
+    syncPlayClock();
+    refreshMeters();
+    if (sync.isStale()) adoptRemote();
+  });
+  listen(window, "storage", (event) => {
+    if (event.key !== FREECELL_KEY) return;
+    if (sync.isStale()) adoptRemote();
   });
   render();
   refreshMeters();
@@ -1196,7 +1303,7 @@ export function mount(options = {}) {
       session.hintMove = null;
       session.winShown = false;
       session.clockPlayed = (next?.moves > 0) || session.history.length > 0;
-      persist();
+      persist(true);
       render();
       refreshMeters();
       if (session.state?.won) showWin();
@@ -1206,6 +1313,7 @@ export function mount(options = {}) {
     hint: doHint,
     undo: doUndo,
     move(from, to) {
+      if (!acceptLive()) return { ok: false, reason: "stale", state: session.state };
       if (session.animating) interruptMotion();
       const result = moveCards(session.state, from, to);
       if (!result.ok) {
@@ -1221,9 +1329,10 @@ export function mount(options = {}) {
     historyLength: () => session.history.length,
     listMoves: () => listLegalMoves(session.state),
     unmount() {
-      if (session.state) {
+      if (sync.isStale()) adoptRemote();
+      else if (session.state) {
         persist();
-        historyTracker.leave(session.state);
+        if (!holdWrite) historyTracker.leave(session.state);
       }
       alive = false;
       stopAuto();

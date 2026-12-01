@@ -20,7 +20,8 @@ import {
 } from "./game/golf.js";
 import { meterElapsed, restoreClock, syncClock, undoAfterEndBlocked } from "./game/clock.js";
 import { resumeAudio, sounds } from "./audio.js";
-import { loadGolf, loadPrefs, markPickDone, saveGolf, savePrefs } from "./storage.js";
+import { GOLF_KEY, loadGolf, loadPrefs, markPickDone, saveGolf, savePrefs } from "./storage.js";
+import { createSaveSync } from "./save-sync.js";
 import { offerInstallHint } from "./install-hint.js";
 import { paintDragTilt, shakeMoved } from "./motion.js";
 import { createSlides, stockPress } from "./slide.js";
@@ -94,6 +95,9 @@ export function mount(options = {}) {
   };
 
   const saved = loadGolf();
+  const sync = createSaveSync({ key: GOLF_KEY });
+  sync.note(saved.rev);
+  let holdWrite = false;
   const slots0 = takeSlots(saved, { nested: false });
   const session = {
     state: null,
@@ -168,15 +172,92 @@ export function mount(options = {}) {
   let alive = true;
 
   const historyTracker = createDealTracker({ game: "golf" });
+  let adopting = false;
 
-  function persist() {
+  function closeStaleModal(prev) {
+    if (!session.modal || session.modal === "help") return;
+    const now = session.state;
+    const same = !!(prev?.dealId && now?.dealId && prev.dealId === now.dealId);
+    if (same && session.modal === "win" && now?.over) return;
+    if (session.modal === "win" || session.modal === "confirm") hideOverlay();
+  }
+
+  function holdFresh() {
+    holdWrite = true;
+    historyTracker.rebase(null);
+    session.history = [];
+    session.drag = null;
+    session.hintMove = null;
+    session.clockPlayed = false;
+    session.endShown = false;
+    session.notedEnd = false;
+    session.countedClear = false;
+    session.improvedBest = false;
+    session.missedRound = false;
+    session.state = stampNewDeal(deal({}));
+  }
+
+  function adoptRemote() {
+    if (adopting) return;
+    adopting = true;
+    try {
+      interruptMotion();
+      const record = loadGolf();
+      sync.note(record.rev);
+      const prev = session.state;
+      session.slots = takeSlots(record, { nested: false });
+      if (record.stats) session.stats = record.stats;
+      const pack = session.slots.active === "daily" ? session.slots.daily : session.slots.casual;
+      if (!pack?.state) {
+        holdFresh();
+        closeStaleModal(prev);
+        render();
+        refreshMeters();
+        return;
+      }
+      holdWrite = false;
+      adopt(pack);
+      session.drag = null;
+      session.hintMove = null;
+      session.clockPlayed = session.state.moves > 0 || session.history.length > 0;
+      session.endShown = !!session.state.over;
+      session.notedEnd = !!session.state.over;
+      session.countedClear = !!(session.state.over && isCleared(session.state));
+      historyTracker.rebase(session.state);
+      closeStaleModal(prev);
+      render();
+      refreshMeters();
+    } finally {
+      adopting = false;
+    }
+  }
+
+  function acceptLive() {
+    if (!sync.isStale()) return true;
+    adoptRemote();
+    return false;
+  }
+
+  function persist(fromUser = false) {
+    if (!session.state) {
+      if (sync.isStale()) adoptRemote();
+      return false;
+    }
+    if (sync.isStale()) {
+      adoptRemote();
+      return false;
+    }
+    if (holdWrite && !fromUser) return false;
+    holdWrite = false;
+    const rev = sync.claim();
     historyTracker.observe(session.state);
     session.cardBack = ensureDealBack(session.cardBack);
     applyCardBack(session.cardBack);
     session.slots = placeBoard(session.slots, session.state, session.history.slice(-HISTORY_CAP), Date.now(), {
       cardBack: session.cardBack,
     });
-    saveGolf(flattenSlots(session.slots, { stats: session.stats }));
+    saveGolf({ ...flattenSlots(session.slots, { stats: session.stats }), rev });
+    return true;
   }
 
   function setStatus(text) {
@@ -507,6 +588,7 @@ export function mount(options = {}) {
 
   function confirmNewDeal(extra = {}) {
     interruptMotion();
+    if (!acceptLive()) return;
     dismissWinEffects(session);
     if (extra.daily || (isDailyBoard(session.state) && !extra.pick)) {
       if (extra.pick) startPick();
@@ -592,7 +674,7 @@ export function mount(options = {}) {
     if (session.state?.daily !== key || !isCleared(session.state)) return "";
     if (session.stats.dailyLast !== key) {
       creditDaily();
-      persist();
+      persist(true);
     }
     if (session.stats.dailyLast !== key) return "";
     return `<p class="daily-done" data-testid="daily-done">${dailyDoneText(session.stats.dailyStreak)}</p>${shareCardHTML({
@@ -623,6 +705,7 @@ export function mount(options = {}) {
   }
 
   function startDeal(seed, extra = {}) {
+    if (!acceptLive()) return;
     const startingDaily = !!(extra.daily || extra.dailyKey) && !extra.pick;
     if (abandonsStreak(session.state, { toDaily: startingDaily })) session.stats.streak = 0;
     if (session.state) {
@@ -652,7 +735,7 @@ export function mount(options = {}) {
     if (dailyKey) session.state.daily = dailyKey;
     if (pickKey) session.state.pick = pickKey;
     session.stats.played += 1;
-    persist();
+    persist(true);
     render();
     refreshMeters();
     setStatus("Play a card one rank above or below the waste.");
@@ -671,6 +754,7 @@ export function mount(options = {}) {
   }
 
   function doApply(action) {
+    if (!acceptLive()) return { ok: false, reason: "stale", state: session.state };
     const result = apply(session.state, action);
     if (!result.ok) {
       sounds.illegal(session.muted);
@@ -689,7 +773,7 @@ export function mount(options = {}) {
     session.state = result.state;
     session.hintMove = null;
     if (session.state.over) noteRoundEnd();
-    persist();
+    if (!persist(true)) return { ok: false, reason: "stale", state: session.state };
     render();
     refreshMeters();
     if (action?.type === "draw") sounds.draw(session.muted);
@@ -713,6 +797,7 @@ export function mount(options = {}) {
 
   function doUndo() {
     interruptMotion();
+    if (!acceptLive()) return;
     if (!session.history.length || undoClosed()) return;
     const wasOver = session.state.over;
     const wasCleared = wasOver && session.countedClear && isCleared(session.state);
@@ -735,7 +820,7 @@ export function mount(options = {}) {
     session.endShown = false;
     session.notedEnd = !!session.state.over;
     hideOverlay();
-    persist();
+    persist(true);
     render();
     refreshMeters();
     sounds.undo(session.muted);
@@ -899,6 +984,7 @@ export function mount(options = {}) {
   listenLayout(listen, fit);
   function doHint() {
     interruptMotion();
+    if (!acceptLive()) return null;
     const move = findHint(session.state);
     session.hintMove = move;
     render();
@@ -976,11 +1062,26 @@ export function mount(options = {}) {
   listen(document, "visibilitychange", () => {
     syncPlayClock();
     refreshMeters();
+    if (document.visibilityState === "visible" && sync.isStale()) {
+      adoptRemote();
+      return;
+    }
     if (session.state) persist();
   });
   // Save the frozen elapsed time when the page goes away (reload, close, app switch).
+  // A newer save from another instance is adopted instead of overwritten.
   listen(window, "pagehide", () => {
-    if (session.state) persist();
+    if (session.state || sync.isStale()) persist();
+  });
+  listen(window, "pageshow", (event) => {
+    if (!event.persisted) return;
+    syncPlayClock();
+    refreshMeters();
+    if (sync.isStale()) adoptRemote();
+  });
+  listen(window, "storage", (event) => {
+    if (event.key !== GOLF_KEY) return;
+    if (sync.isStale()) adoptRemote();
   });
   if (resume) {
     persist();
@@ -1010,7 +1111,7 @@ export function mount(options = {}) {
       session.improvedBest = false;
       session.missedRound = false;
       session.clockPlayed = (next?.moves > 0) || session.history.length > 0;
-      persist();
+      persist(true);
       render();
       refreshMeters();
       if (next?.over) showEnd();
@@ -1029,9 +1130,10 @@ export function mount(options = {}) {
     isAnimating: () => slides.running(),
     unmount() {
       interruptMotion();
-      if (session.state) {
+      if (sync.isStale()) adoptRemote();
+      else if (session.state) {
         persist();
-        historyTracker.leave(session.state);
+        if (!holdWrite) historyTracker.leave(session.state);
       }
       alive = false;
       document.documentElement.classList.remove("is-dragging");

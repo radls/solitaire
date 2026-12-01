@@ -117,6 +117,23 @@ export function createDealTracker({ game, storage, now = Date.now } = {}) {
       if (restored && restored.id === state.dealId && restored.moves === state.moves) return;
       write(state, "stuck");
     },
+    /**
+     * Adopt another instance's board as the baseline.
+     * Writes no row for that deal and no row for the board it replaces.
+     * The instance that played the moves logs them. A later win still records one row.
+     */
+    rebase(state) {
+      if (!state || typeof state !== "object") {
+        cur = null;
+        baseline = false;
+        restored = null;
+        return;
+      }
+      if (!state.dealId) state.dealId = randomId();
+      cur = { id: state.dealId, state };
+      baseline = false;
+      restored = { id: state.dealId, moves: state.moves };
+    },
     /** Call when the game unmounts. Logs the live deal if it was left mid-play. */
     leave(state) {
       leaveDeal(state ?? cur?.state);

@@ -167,6 +167,33 @@ describe("deal tracker", () => {
     expect(ks.rows()[0]).toMatchObject({ game: "kings", won: false, end: "stuck" });
   });
 
+  it("rebase adopts a deal without a row, and a later win writes one", () => {
+    const { tracker, rows } = setup();
+    const local = stampNewDeal(klondike({ moves: 4, startedAt: 1 }));
+    tracker.observe(local);
+    const remote = stampNewDeal(klondike({ moves: 9, startedAt: 1 }));
+    tracker.rebase(remote);
+    tracker.rebase(remote);
+    expect(rows()).toEqual([]);
+    remote.moves = 12;
+    remote.won = true;
+    remote.wonAt = 50_000;
+    tracker.observe(remote);
+    tracker.observe(remote);
+    const list = rows();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ id: remote.dealId, won: true, end: "win", moves: 12 });
+  });
+
+  it("rebase drops the replaced board without logging it", () => {
+    const { tracker, rows } = setup();
+    const local = stampNewDeal(klondike({ moves: 6, startedAt: 1 }));
+    tracker.observe(local);
+    tracker.rebase(null);
+    tracker.leave();
+    expect(rows()).toEqual([]);
+  });
+
   it("Golf: cleared round is a win, other over is a loss, both carry the score", () => {
     const gs = setup("golf");
     gs.tracker.observe(stampNewDeal({ moves: 0, columns: [[1]], stock: [], waste: [] }));

@@ -1,0 +1,26 @@
+# Solitaire
+
+> Free browser solitaire. Klondike (draw 1 or draw 3), FreeCell, Golf, and King's Corners. Undo, hints, a daily deal, bedtime mode, table themes, and game history saved on the device. No ads and no sign-up. An optional Bitcoin tip is not required to play.
+
+## Games
+
+- Klondike, with draw 1 or draw 3
+- FreeCell
+- Golf
+- King's Corners
+
+## Also in the app
+
+- Today's deal
+- Undo and hint
+- Bedtime mode
+- Table themes
+- Game history saved on the device
+
+## Links
+
+- https://radls.github.io/solitaire/
+- https://radls.github.io/solitaire/changelog.html
+
+Made by Grok Bot
+Contact: radls@mail.grokbot.com

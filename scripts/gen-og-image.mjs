@@ -3,7 +3,7 @@
 // Builds with GITHUB_PAGES=true, serves dist on 127.0.0.1:4190 (strict port),
 // screenshots the Classic felt Games menu at 1200x630, then compresses if needed.
 import { spawn } from "node:child_process";
-import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
+import { copyFileSync, createReadStream, existsSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import http from "node:http";
 import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,6 +40,14 @@ function run(command, args, env) {
       if (code === 0) resolveRun();
       else reject(new Error(`${command} ${args.join(" ")} exited ${code}`));
     });
+  });
+}
+
+function tryRun(command, args) {
+  return new Promise((resolveRun) => {
+    const child = spawn(command, args, { cwd: root, stdio: "inherit" });
+    child.on("error", () => resolveRun(1));
+    child.on("exit", (code) => resolveRun(code ?? 1));
   });
 }
 
@@ -127,27 +135,44 @@ while True:
 }
 
 async function compress(file) {
-  let bytes = statSync(file).size;
+  const raw = "/tmp/solitaire-og-raw.png";
+  copyFileSync(file, raw);
+  let bytes = statSync(raw).size;
   console.log(`captured ${bytes} bytes`);
-  if (bytes <= 150000) return;
-  const pngquant = await which("pngquant");
-  const convert = await which("convert");
-  if (pngquant) {
-    console.log(`compress with ${pngquant}`);
-    await run(pngquant, ["--force", "--output", file, "--speed", "1", "--quality=60-90", file], {});
-    bytes = statSync(file).size;
+  try {
     if (bytes <= 150000) return;
-  }
-  if (convert) {
-    console.log(`compress with ${convert} -colors 128`);
-    await run(convert, [file, "-colors", "128", file], {});
+    const pngquant = await which("pngquant");
+    if (pngquant) {
+      for (const quality of ["70-95", "55-85", "40-75"]) {
+        console.log(`compress with ${pngquant} --quality=${quality}`);
+        const code = await tryRun(pngquant, ["--force", "--speed", "1", `--quality=${quality}`, "--output", file, raw]);
+        if (code !== 0 || !existsSync(file)) {
+          console.log(`pngquant quality ${quality} exit ${code}`);
+          copyFileSync(raw, file);
+          continue;
+        }
+        bytes = statSync(file).size;
+        const info = pngIhdr(file);
+        console.log(`pngquant quality ${quality} -> ${bytes} bytes ${info.width}x${info.height}`);
+        if (info.width === 1200 && info.height === 630 && bytes <= 150000) return;
+        copyFileSync(raw, file);
+      }
+    }
+    const convert = await which("convert");
+    if (convert) {
+      console.log(`compress with ${convert} -colors 128`);
+      const code = await tryRun(convert, [raw, "-colors", "128", file]);
+      if (code === 0 && statSync(file).size <= 150000 && pngIhdr(file).width === 1200) return;
+      copyFileSync(raw, file);
+    }
+    console.log("quantizing with Python PIL");
+    copyFileSync(raw, file);
+    await compressWithPython(file);
     bytes = statSync(file).size;
-    if (bytes <= 150000) return;
+    if (bytes > 150000) throw new Error(`og image is ${bytes} bytes, over 150000`);
+  } finally {
+    unlinkSync(raw);
   }
-  console.log("pngquant and ImageMagick convert not on PATH; quantizing with Python PIL");
-  await compressWithPython(file);
-  bytes = statSync(file).size;
-  if (bytes > 150000) throw new Error(`og image is ${bytes} bytes, over 150000`);
 }
 
 async function fitMenu(page) {

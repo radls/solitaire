@@ -435,7 +435,7 @@ export function startWinEffects(plan) {
     style.position = "fixed";
     style.inset = "0";
     style.pointerEvents = "none";
-    style.zIndex = "49";
+    style.zIndex = "60";
   }
   d.body.appendChild(canvas);
   markShow(!plan.gentle);

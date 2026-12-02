@@ -1299,7 +1299,8 @@ html[data-theme="night"] #meter-time-wrap {
   display: none;
 }
 
-/* Full win show only: a lighter backdrop so the fireworks under the dialog stay vivid. */
+/* Full win show only: a lighter backdrop so fireworks around the dialog stay vivid.
+   The canvas paints in front of the card (z-index 60) with pointer-events: none so the buttons still work. */
 html[data-win-fx="show"] #overlay:has(.modal.win) {
   background: rgba(0, 0, 0, 0.3);
 }
@@ -1310,7 +1311,7 @@ canvas[data-testid="win-fx"] {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: 49;
+  z-index: 60;
 }
 
 .modal.win.win-glow {

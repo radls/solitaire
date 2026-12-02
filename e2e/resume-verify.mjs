@@ -4,7 +4,8 @@
 //   ENGINES=chromium,webkit  GAMES=klondike,freecell,golf,kings  BASE=http://127.0.0.1:4173/solitaire/
 import { chromium, webkit, devices } from "playwright-core";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { extname, join, normalize, sep } from "node:path";
+import { dirname, extname, join, normalize, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const BASE = process.env.BASE || "http://127.0.0.1:4173/solitaire/";
 const GAMES = (process.env.GAMES || "klondike,freecell,golf,kings").split(",").map((s) => s.trim()).filter(Boolean);
@@ -12,6 +13,7 @@ const ENGINES = (process.env.ENGINES || "chromium,webkit").split(",").map((s) =>
 const V150 = process.env.V150 || "/tmp/sol-v150/solitaire";
 const DIST = process.env.DIST || new URL("../dist/", import.meta.url).pathname;
 const HISTORY_KEY = "grok-solitaire:history";
+const APP_VERSION = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../package.json"), "utf8")).version;
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -489,11 +491,11 @@ async function versionUpgrade(browser, opts) {
       await page.waitForFunction(() => window.__solitaire, null, { timeout: 15000 });
       await page.waitForTimeout(400);
       const after = await fp(page);
-      checkResume("version update v1.5.0 -> v1.5.1", live, after, Date.now() - t0, "klondike");
+      checkResume(`version update v1.5.0 -> v${APP_VERSION}`, live, after, Date.now() - t0, "klondike");
       await page.evaluate(() => document.querySelector("[data-testid='btn-home']")?.click());
       await page.waitForSelector("[data-testid='app-version']", { timeout: 5000 });
       const label = await page.locator("[data-testid='app-version']").textContent();
-      ok("version update menu shows v1.5.1", (label || "").includes("v1.5.1"), label || "");
+      ok(`version update menu shows v${APP_VERSION}`, (label || "").includes(`v${APP_VERSION}`), label || "");
     }
   } catch (err) {
     ok("version update", false, err.message.split("\n")[0]);

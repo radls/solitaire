@@ -263,7 +263,7 @@ describe("startWinEffects", () => {
     });
     expect(canvas.style.pointerEvents).toBe("none");
     expect(canvas.style.position).toBe("fixed");
-    expect(canvas.style.zIndex).toBe("49");
+    expect(canvas.style.zIndex).toBe("60");
     expect(canvas.width).toBe(1280 * 2);
     expect(canvas.height).toBe(800 * 2);
     const fx = globalThis.__winFx;

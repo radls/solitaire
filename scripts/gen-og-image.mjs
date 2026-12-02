@@ -1,7 +1,9 @@
 // Regenerate public/og-image.png:
 //   node scripts/gen-og-image.mjs
 // Builds with GITHUB_PAGES=true, serves dist on 127.0.0.1:4190 (strict port),
-// screenshots the Classic felt Games menu at 1200x630, then compresses if needed.
+// opens Klondike seed 1 draw 1, plays the frozen legal moves below through
+// window.__solitaire, screenshots the classic felt board at 1200x630, then
+// compresses with pngquant.
 import { spawn } from "node:child_process";
 import { copyFileSync, createReadStream, existsSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import http from "node:http";
@@ -13,7 +15,31 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const distDir = resolve(root, "dist");
 const outPath = resolve(root, "public/og-image.png");
 const port = 4190;
-const pageUrl = `http://127.0.0.1:${port}/solitaire/`;
+// Tried seed: draw-1 deal 1. Eighteen legal moves (listMoves + move/draw)
+// leave foundations [2, 1, 1, 0] and 15 face-up tableau cards.
+const SEED = 1;
+const DRAW = 1;
+const STEPS = [
+  { type: "move", from: { zone: "tableau", index: 3, count: 1 }, to: { zone: "tableau", index: 5 } },
+  { type: "move", from: { zone: "tableau", index: 1, count: 1 }, to: { zone: "tableau", index: 4 } },
+  { type: "move", from: { zone: "tableau", index: 5, count: 2 }, to: { zone: "tableau", index: 2 } },
+  { type: "draw" },
+  { type: "move", from: { zone: "tableau", index: 2, count: 3 }, to: { zone: "tableau", index: 3 } },
+  { type: "move", from: { zone: "tableau", index: 6, count: 1 }, to: { zone: "tableau", index: 2 } },
+  { type: "draw" },
+  { type: "draw" },
+  { type: "draw" },
+  { type: "move", from: { zone: "waste" }, to: { zone: "tableau", index: 4 } },
+  { type: "move", from: { zone: "waste" }, to: { zone: "foundation", index: 1 } },
+  { type: "move", from: { zone: "tableau", index: 6, count: 1 }, to: { zone: "tableau", index: 4 } },
+  { type: "move", from: { zone: "waste" }, to: { zone: "foundation", index: 2 } },
+  { type: "move", from: { zone: "waste" }, to: { zone: "tableau", index: 6 } },
+  { type: "draw" },
+  { type: "draw" },
+  { type: "move", from: { zone: "waste" }, to: { zone: "foundation", index: 0 } },
+  { type: "move", from: { zone: "tableau", index: 5, count: 1 }, to: { zone: "foundation", index: 0 } },
+];
+const pageUrl = `http://127.0.0.1:${port}/solitaire/?game=klondike&seed=${SEED}&draw=${DRAW}`;
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -96,7 +122,13 @@ function startServer() {
     }
   });
   return new Promise((resolveListen, reject) => {
-    server.once("error", reject);
+    server.once("error", (err) => {
+      if (err && err.code === "EADDRINUSE") {
+        reject(new Error(`127.0.0.1:${port} is already in use. Refusing to start, and not touching servers on 4173, 4174, or 4179.`));
+        return;
+      }
+      reject(err);
+    });
     server.listen(port, "127.0.0.1", () => resolveListen(server));
   });
 }
@@ -175,100 +207,132 @@ async function compress(file) {
   }
 }
 
-async function fitMenu(page) {
+async function hideChrome(page) {
   return page.evaluate(() => {
     const hide = (sel) => {
       for (const el of document.querySelectorAll(sel)) {
         el.style.setProperty("display", "none", "important");
       }
     };
-    // The 1200x630 frame cannot hold the whole picker. Keep the four game
-    // tiles. Leave out the email, the tip, and today's goal so nothing is
-    // cropped and no contact line is in the share image.
-    hide('[data-testid="groks-pick"]');
-    hide(".picker-promise");
-    hide(".tip-entry");
-    hide(".table-pref");
-    hide(".table-themes-note");
-    hide(".credit");
-    hide(".picker-links");
-    hide(".picker-version");
+    hide(".topbar");
+    hide(".status");
     hide("#install-hint");
-    hide("#meters");
-
-    const measure = () => {
-      const nodes = [
-        document.querySelector(".topbar"),
-        document.querySelector(".status"),
-        document.querySelector("h1"),
-        ...document.querySelectorAll(".pick-tile"),
-      ].filter(Boolean);
-      return nodes.map((el) => {
-        const r = el.getBoundingClientRect();
-        const style = getComputedStyle(el);
-        return {
-          id: el.getAttribute("data-testid") || el.tagName.toLowerCase(),
-          top: Math.round(r.top),
-          bottom: Math.round(r.bottom),
-          left: Math.round(r.left),
-          right: Math.round(r.right),
-          display: style.display,
-          text: (el.innerText || "").replace(/\s+/g, " ").trim().slice(0, 90),
-        };
-      });
-    };
-    const clipped = (boxes) => boxes.filter((box) => {
-      if (box.display === "none") return false;
-      return box.top < 0 || box.left < 0 || box.bottom > window.innerHeight || box.right > window.innerWidth;
-    });
-
-    let boxes = measure();
-    let cut = clipped(boxes);
-    if (cut.length) {
-      hide(".status");
-      boxes = measure();
-      cut = clipped(boxes);
+    hide(".thumb-bar");
+    const overlay = document.getElementById("overlay");
+    if (overlay && !overlay.hidden) {
+      return { ok: false, reason: "overlay open", text: (overlay.innerText || "").replace(/\s+/g, " ").trim().slice(0, 180) };
     }
-    if (!cut.length) return { mode: "menu", boxes };
+    return { ok: true };
+  });
+}
 
-    const app = document.getElementById("app");
-    for (const child of app.children) child.style.visibility = "hidden";
-    const overlay = document.createElement("div");
-    overlay.id = "og-title-overlay";
-    overlay.setAttribute("style", [
-      "position:fixed",
-      "inset:0",
-      "z-index:20",
-      "display:flex",
-      "flex-direction:column",
-      "align-items:center",
-      "justify-content:center",
-      "gap:22px",
-      "text-align:center",
-      "padding:48px",
-      "pointer-events:none",
-    ].join(";"));
-    const title = document.createElement("div");
-    title.textContent = "Solitaire";
-    title.setAttribute("style", [
-      "font-family:Fraunces,Georgia,serif",
-      "font-weight:700",
-      "font-size:92px",
-      "line-height:1",
-      "color:#fbf6ea",
-    ].join(";"));
-    const sub = document.createElement("div");
-    sub.textContent = "Klondike · FreeCell · Golf · King's Corners";
-    sub.setAttribute("style", [
-      "font-family:Outfit,system-ui,sans-serif",
-      "font-weight:500",
-      "font-size:28px",
-      "line-height:1.3",
-      "color:#d4b46a",
-    ].join(";"));
-    overlay.append(title, sub);
-    document.body.appendChild(overlay);
-    return { mode: "overlay", cut };
+async function boardFacts(page) {
+  return page.evaluate(() => {
+    const rank = (n) => ({ 1: "A", 11: "J", 12: "Q", 13: "K" }[n] || String(n));
+    const name = (card) => (card ? `${rank(card.rank)} ${card.suit}` : null);
+    const state = window.__solitaire.getState();
+    const faceUp = state.tableau.reduce((n, pile) => n + pile.filter((card) => card.faceUp).length, 0);
+    const faceDown = state.tableau.reduce((n, pile) => n + pile.filter((card) => !card.faceUp).length, 0);
+    const overlay = document.getElementById("overlay");
+    return {
+      game: window.__solitaire.game(),
+      seed: state.seed,
+      drawCount: state.drawCount,
+      moves: state.moves,
+      foundationLengths: state.foundations.map((pile) => pile.length),
+      foundations: state.foundations.map((pile) => ({
+        length: pile.length,
+        top: name(pile[pile.length - 1]),
+      })),
+      faceUpTableau: faceUp,
+      faceDownTableau: faceDown,
+      tableau: state.tableau.map((pile) => ({
+        length: pile.length,
+        faceUp: pile.filter((card) => card.faceUp).map(name),
+      })),
+      stock: state.stock.length,
+      waste: state.waste.length,
+      wasteTop: name(state.waste[state.waste.length - 1]),
+      theme: document.documentElement.dataset.theme,
+      table: document.documentElement.dataset.table,
+      felt: getComputedStyle(document.documentElement).getPropertyValue("--felt").trim(),
+      overlayHidden: !overlay || overlay.hidden,
+    };
+  });
+}
+
+async function playDeal(page) {
+  return page.evaluate(({ steps }) => {
+    const api = window.__solitaire;
+    const same = (a, b) => !!a && !!b && a.zone === b.zone && (a.index ?? null) === (b.index ?? null) && (a.count ?? null) === (b.count ?? null);
+    for (let i = 0; i < steps.length; i += 1) {
+      const step = steps[i];
+      const legal = api.listMoves();
+      if (step.type === "draw") {
+        if (!legal.some((move) => move.kind === "draw")) {
+          return { ok: false, index: i, reason: "draw is not legal", legal };
+        }
+        const before = api.getState().moves;
+        api.draw();
+        if (api.getState().moves === before) return { ok: false, index: i, reason: "draw did not apply" };
+      } else {
+        const hit = legal.some((move) => same(move.from, step.from) && same(move.to, step.to));
+        if (!hit) return { ok: false, index: i, reason: "move is not in listMoves()", step, legal };
+        const result = api.move(step.from, step.to);
+        if (!result?.ok) return { ok: false, index: i, reason: result?.reason || "move failed", step };
+      }
+    }
+    return { ok: true, moves: api.getState().moves };
+  }, { steps: STEPS });
+}
+
+async function settle(page) {
+  await page.waitForFunction(
+    () => !document.querySelector(".pile-glow") && window.__solitaire?.isAnimating?.() !== true,
+    { timeout: 5000 },
+  );
+  await page.evaluate(() => new Promise((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+}
+
+async function frameBoard(page) {
+  return page.evaluate(() => {
+    const board = document.querySelector("#table .board");
+    if (!board) return { ok: false, reason: "no board" };
+    const before = board.getBoundingClientRect();
+    const slack = window.innerHeight - before.bottom;
+    const shift = Math.max(0, Math.floor(slack / 2) - 4);
+    const table = document.getElementById("table");
+    if (shift > 8) {
+      const pad = parseFloat(getComputedStyle(table).paddingTop) || 0;
+      table.style.paddingTop = `${pad + shift}px`;
+    }
+    const cards = [...document.querySelectorAll("#table .card")].map((el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        top: Math.round(r.top),
+        bottom: Math.round(r.bottom),
+        left: Math.round(r.left),
+        right: Math.round(r.right),
+        faceUp: el.classList.contains("face-up"),
+      };
+    });
+    const clipped = cards.filter((box) => box.top < 0 || box.left < 0 || box.bottom > window.innerHeight + 1 || box.right > window.innerWidth + 1);
+    const faceUp = cards.filter((box) => box.faceUp).length;
+    return {
+      ok: clipped.length === 0 && faceUp > 0,
+      shift,
+      faceUp,
+      cards: cards.length,
+      clipped: clipped.slice(0, 6),
+      board: {
+        top: Math.round(board.getBoundingClientRect().top),
+        bottom: Math.round(board.getBoundingClientRect().bottom),
+        left: Math.round(board.getBoundingClientRect().left),
+        right: Math.round(board.getBoundingClientRect().right),
+      },
+    };
   });
 }
 
@@ -291,39 +355,57 @@ try {
   });
   await context.addInitScript(() => {
     localStorage.setItem("grok-solitaire:table", "classic-felt");
-    localStorage.setItem("grok-solitaire:prefs", JSON.stringify({ theme: "classic", sound: false }));
+    localStorage.setItem("grok-solitaire:prefs", JSON.stringify({
+      theme: "classic",
+      sound: false,
+      installHint: "dismissed",
+    }));
     localStorage.setItem("grok-solitaire:table-note", "dismissed");
+    localStorage.setItem("grok-solitaire:tip", JSON.stringify({ ctaDay: "2099-01-01" }));
   });
   const page = await context.newPage();
   await page.goto(pageUrl, { waitUntil: "networkidle", timeout: 45000 });
-  await page.waitForSelector('[data-testid="picker"]', { timeout: 15000 });
+  await page.waitForSelector("#table .board .card", { timeout: 15000 });
+  await page.waitForFunction(
+    (seed) => window.__solitaire?.game?.() === "klondike" && window.__solitaire.getState?.()?.seed === seed,
+    SEED,
+    { timeout: 15000 },
+  );
   await page.evaluate(async () => {
     for (const link of document.querySelectorAll('link[rel="stylesheet"]')) {
       if (link.media === "print") link.media = "all";
     }
     await document.fonts.ready;
     await Promise.all([
-      document.fonts.load("700 28px Fraunces").catch(() => {}),
-      document.fonts.load("500 16px Outfit").catch(() => {}),
+      document.fonts.load("700 48px Cormorant Garamond").catch(() => {}),
+      document.fonts.load("600 32px Cormorant Garamond").catch(() => {}),
     ]);
   });
-  const look = await page.evaluate(() => {
-    const rootStyle = getComputedStyle(document.documentElement);
-    const h1 = document.querySelector("h1");
-    return {
-      theme: document.documentElement.dataset.theme,
-      table: document.documentElement.dataset.table,
-      felt: rootStyle.getPropertyValue("--felt").trim(),
-      gold: rootStyle.getPropertyValue("--gold").trim(),
-      h1: h1 ? getComputedStyle(h1).fontFamily : "",
-    };
-  });
-  console.log(JSON.stringify(look));
-  if (look.theme !== "classic" || look.table !== "classic-felt" || look.felt !== "#14633f") {
-    throw new Error(`expected Classic felt, got ${JSON.stringify(look)}`);
+  const hidden = await hideChrome(page);
+  if (!hidden.ok) throw new Error(`could not clear the board for the shot: ${JSON.stringify(hidden)}`);
+  const opening = await boardFacts(page);
+  console.log(`seed ${SEED} draw ${DRAW}`);
+  console.log(`moves ${JSON.stringify(STEPS)}`);
+  console.log(`opening ${JSON.stringify(opening)}`);
+  if (opening.theme !== "classic" || opening.table !== "classic-felt" || opening.felt !== "#14633f") {
+    throw new Error(`expected Classic felt, got ${JSON.stringify(opening)}`);
   }
-  const layout = await fitMenu(page);
-  console.log(JSON.stringify(layout));
+  if (opening.seed !== SEED || opening.drawCount !== DRAW || opening.moves !== 0) {
+    throw new Error(`expected a fresh seed ${SEED} draw ${DRAW} deal, got ${JSON.stringify(opening)}`);
+  }
+  const played = await playDeal(page);
+  console.log(`played ${JSON.stringify(played)}`);
+  if (!played.ok) throw new Error(`legal move sequence failed: ${JSON.stringify(played)}`);
+  await settle(page);
+  const finalBoard = await boardFacts(page);
+  console.log(`board ${JSON.stringify(finalBoard)}`);
+  if (finalBoard.foundationLengths.join(",") !== "2,1,1,0" || finalBoard.faceUpTableau !== 15) {
+    throw new Error(`board did not match the frozen deal: ${JSON.stringify(finalBoard)}`);
+  }
+  if (!finalBoard.overlayHidden) throw new Error("overlay is open over the board");
+  const frame = await frameBoard(page);
+  console.log(`frame ${JSON.stringify(frame)}`);
+  if (!frame.ok) throw new Error(`cards do not fit the 1200x630 frame: ${JSON.stringify(frame)}`);
   await page.screenshot({
     path: outPath,
     type: "png",
@@ -342,6 +424,13 @@ try {
     throw new Error(`expected 1200x630, got ${info.width}x${info.height}`);
   }
   if (info.bytes > 150000) throw new Error(`og image is ${info.bytes} bytes`);
+  if (existsSync(distDir)) {
+    const distImage = resolve(distDir, "og-image.png");
+    copyFileSync(outPath, distImage);
+    console.log(`copied ${distImage}`);
+  }
+  await tryRun("file", [outPath]);
+  await tryRun("ls", ["-l", outPath]);
 } finally {
   if (browser) await browser.close().catch(() => {});
   await closeServer(server);

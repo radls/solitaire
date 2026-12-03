@@ -13,6 +13,7 @@ import {
   creditHTML,
   tipCtaHTML,
   tipEntryHTML,
+  tipPanelMarkup,
   tipSections,
   winScreenTipHTML,
   winTipHTML,
@@ -113,7 +114,7 @@ describe("winTipHTML", () => {
 });
 
 describe("tipSections", () => {
-  it("shows Bitcoin and the X Money note for the live config", () => {
+  it("shows Bitcoin and the X Money profile link for the live config", () => {
     const sections = tipSections(LIVE);
     expect(sections.btc).toBe(true);
     expect(sections.x).toBe(true);
@@ -121,8 +122,9 @@ describe("tipSections", () => {
     expect(sections.address).toBe(TIP_BTC_ADDRESS);
     expect(sections.uri).toBe(`bitcoin:${TIP_BTC_ADDRESS}`);
     expect(sections.handle).toBe("ZeusRadls");
-    expect(sections.xNote).toBe("Or tip via X Money by messaging @ZeusRadls.");
-    expect(sections.xNote).not.toMatch(/https?:|x\.com|stripe/i);
+    expect(sections.xHref).toBe("https://x.com/ZeusRadls");
+    expect(sections.xLabel).toBe("Send a tip with X Money on X");
+    expect(JSON.stringify(sections)).not.toMatch(/stripe/i);
     expect(sections.shareUrl).toBe("");
   });
 
@@ -135,13 +137,15 @@ describe("tipSections", () => {
     expect(sections.address).toBe("");
   });
 
-  it("hides the X Money note when the handle is empty", () => {
+  it("hides the X Money option when the handle is empty", () => {
     for (const handle of ["", "   ", "@"]) {
       const sections = tipSections({ ...LIVE, TIP_X_HANDLE: handle });
       expect(sections.x).toBe(false);
-      expect(sections.xNote).toBe("");
+      expect(sections.xHref).toBe("");
+      expect(sections.xLabel).toBe("");
       expect(sections.btc).toBe(true);
       expect(sections.fallback).toBe(false);
+      expect(JSON.stringify(sections)).not.toMatch(/stripe/i);
     }
   });
 
@@ -307,6 +311,60 @@ describe("tipSections", () => {
     expect(hidden).not.toContain("contact");
     expect(creditHTML("help-credit", "  ")).not.toContain("mailto:");
     expect(creditHTML("credit", "ada@example.com")).toContain('href="mailto:ada@example.com"');
+  });
+
+  it("places the X Money link immediately after Bitcoin", () => {
+    const html = tipPanelMarkup(tipSections(LIVE));
+    expect(html).toContain('data-testid="tip-btc"');
+    expect(html).toContain('data-testid="tip-btc-address"');
+    expect(html).toContain('data-testid="tip-btc-copy">Copy address</button>');
+    expect(html).toContain('data-testid="tip-btc-qr"');
+    expect(html).toContain('data-testid="tip-btc-open">Open in wallet</a>');
+    expect(html).toContain(`href="bitcoin:${TIP_BTC_ADDRESS}"`);
+    expect(html).toContain(">Bitcoin</p>");
+    const link = html.match(
+      /<a class="btn" href="([^"]+)" target="([^"]+)" rel="([^"]+)" data-testid="tip-x-link">([^<]+)<\/a>/,
+    );
+    expect(link).toBeTruthy();
+    expect(link[1]).toBe("https://x.com/ZeusRadls");
+    expect(link[2]).toBe("_blank");
+    expect(link[3]).toBe("noopener noreferrer");
+    expect(link[4]).toBe("Send a tip with X Money on X");
+    const btcEnd = html.indexOf("</section>");
+    expect(html.slice(btcEnd, btcEnd + "</section><section class=\"tip-x\" data-testid=\"tip-x\">".length)).toBe(
+      '</section><section class="tip-x" data-testid="tip-x">',
+    );
+    expect(html).toContain('<div class="tip-options"><section class="tip-btc" data-testid="tip-btc">');
+    expect(html).not.toContain("tip-x-note");
+    expect(html).not.toMatch(/stripe/i);
+    expect(html).not.toMatch(/paypal|venmo|cash\.app|buy\.stripe/i);
+  });
+
+  it("omits the X Money option when the handle is empty and still shows Bitcoin", () => {
+    const html = tipPanelMarkup(tipSections({ ...LIVE, TIP_X_HANDLE: "" }));
+    expect(html).toContain('data-testid="tip-btc"');
+    expect(html).toContain(`href="bitcoin:${TIP_BTC_ADDRESS}"`);
+    expect(html).toContain('data-testid="tip-btc-copy"');
+    expect(html).toContain('data-testid="tip-btc-open"');
+    expect(html).not.toContain("tip-x");
+    expect(html).not.toContain("x.com");
+    expect(html).not.toContain("tip-options");
+    expect(html).not.toMatch(/stripe/i);
+  });
+
+  it("keeps the X Money link out of the win screen, CTA, and entry HTML", () => {
+    const box = {};
+    const storage = {
+      getItem(key) {
+        return Object.prototype.hasOwnProperty.call(box, key) ? box[key] : null;
+      },
+      setItem(key, value) {
+        box[key] = String(value);
+      },
+    };
+    expect(winScreenTipHTML(2, "2026-12-03", storage)).not.toMatch(/x\.com|tip-x-link/i);
+    expect(tipCtaHTML()).not.toMatch(/x\.com|tip-x-link/i);
+    expect(tipEntryHTML("picker-tip")).not.toMatch(/x\.com|tip-x-link/i);
   });
 
   it("omits the share link when the site URL is empty", () => {

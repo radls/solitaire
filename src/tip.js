@@ -42,9 +42,15 @@ export function streakLine(streak) {
   return `${count} wins in a row. If these games help you unwind, a few tokens are always welcome.`;
 }
 
+const X_MONEY_LABEL = "Send a tip with X Money on X";
+
+function xProfileHref(handle) {
+  return `https://x.com/${encodeURIComponent(handle)}`;
+}
+
 /**
  * Which tip parts to show. Bitcoin only for a likely bech32 address.
- * The X Money note only when the handle is non-empty. Otherwise a
+ * The X Money profile link only when the handle is non-empty. Otherwise a
  * thanks line plus the site URL (only as a real link).
  */
 export function tipSections(config = {}) {
@@ -62,7 +68,8 @@ export function tipSections(config = {}) {
     address: btc ? address : "",
     uri: btc ? bitcoinUri(address) : "",
     handle,
-    xNote: x ? `Or tip via X Money by messaging @${handle}.` : "",
+    xHref: x ? xProfileHref(handle) : "",
+    xLabel: x ? X_MONEY_LABEL : "",
     siteUrl,
     fallbackNote: fallback ? "Thanks for playing" : "",
     shareUrl: fallback && isShareUrl(siteUrl) ? siteUrl : "",
@@ -195,23 +202,40 @@ export function stuckTipHTML(today, storage) {
   return claimTipCta(today, storage);
 }
 
-function tipPanelMarkup(sections) {
+function bitcoinSection(sections) {
+  const address = escapeHtml(sections.address);
+  const uri = escapeHtml(sections.uri);
+  return [
+    `<section class="tip-btc" data-testid="tip-btc">`,
+    `<p class="tip-kicker">Bitcoin</p>`,
+    `<code data-testid="tip-btc-address">${address}</code>`,
+    `<button type="button" class="btn" data-testid="tip-btc-copy">Copy address</button>`,
+    `<div class="tip-qr" data-testid="tip-btc-qr" role="img" aria-label="QR code for the Bitcoin address"></div>`,
+    `<a class="btn" href="${uri}" data-testid="tip-btc-open">Open in wallet</a>`,
+    `</section>`,
+  ].join("");
+}
+
+function xMoneySection(sections) {
+  const href = escapeHtml(sections.xHref);
+  const label = escapeHtml(sections.xLabel);
+  return [
+    `<section class="tip-x" data-testid="tip-x">`,
+    `<p class="tip-kicker">X Money</p>`,
+    `<a class="btn" href="${href}" target="_blank" rel="noopener noreferrer" data-testid="tip-x-link">${label}</a>`,
+    `</section>`,
+  ].join("");
+}
+
+/** Tip panel HTML. The Bitcoin section is unchanged. X Money is its next sibling when the handle is set. */
+export function tipPanelMarkup(sections) {
   const parts = [`<div class="tip-panel" data-testid="tip-panel">`, `<h3>${TIP_CTA}</h3>`];
-  if (sections.btc) {
-    const address = escapeHtml(sections.address);
-    const uri = escapeHtml(sections.uri);
-    parts.push(
-      `<section class="tip-btc" data-testid="tip-btc">`,
-      `<p class="tip-kicker">Bitcoin</p>`,
-      `<code data-testid="tip-btc-address">${address}</code>`,
-      `<button type="button" class="btn" data-testid="tip-btc-copy">Copy address</button>`,
-      `<div class="tip-qr" data-testid="tip-btc-qr" role="img" aria-label="QR code for the Bitcoin address"></div>`,
-      `<a class="btn" href="${uri}" data-testid="tip-btc-open">Open in wallet</a>`,
-      `</section>`,
-    );
-  }
-  if (sections.x) {
-    parts.push(`<p class="tip-note" data-testid="tip-x-note">${escapeHtml(sections.xNote)}</p>`);
+  if (sections.btc && sections.x) {
+    parts.push(`<div class="tip-options">`, bitcoinSection(sections), xMoneySection(sections), `</div>`);
+  } else if (sections.btc) {
+    parts.push(bitcoinSection(sections));
+  } else if (sections.x) {
+    parts.push(xMoneySection(sections));
   }
   if (sections.fallback) {
     parts.push(`<p class="tip-note" data-testid="tip-fallback">${escapeHtml(sections.fallbackNote)}</p>`);

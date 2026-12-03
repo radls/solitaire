@@ -2732,6 +2732,36 @@ body[data-game="kings"] #drag-layer .ghost .card:first-child {
   max-width: 100%;
 }
 
+.tip-options {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tip-options > .tip-btc {
+  flex: 1 1 auto;
+  min-width: 8.5rem;
+}
+
+.tip-x {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.55rem;
+  flex: 0 1 11rem;
+  width: 11rem;
+  max-width: 40%;
+  min-width: 0;
+  padding: 0.65rem 0.7rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--well-bg);
+  box-sizing: border-box;
+}
+
 .tip-panel code {
   display: block;
   width: 100%;
@@ -2762,6 +2792,17 @@ body[data-game="kings"] #drag-layer .ghost .card:first-child {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  text-decoration: none;
+}
+
+.tip-x a.btn {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.25;
   text-decoration: none;
 }
 

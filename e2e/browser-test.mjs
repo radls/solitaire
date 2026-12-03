@@ -138,8 +138,31 @@ async function tipCheck(page, G, P) {
   ok(G, P, "Bitcoin QR rendered", qr > 0);
   const open = await page.locator('[data-testid="tip-btc-open"]').getAttribute("href").catch(() => null);
   ok(G, P, "wallet link is bitcoin: URI", open === `bitcoin:${BTC}`, open);
-  const note = await page.locator('[data-testid="tip-x-note"]').textContent().catch(() => "");
-  ok(G, P, "X Money note mentions @ZeusRadls (text only)", /Or tip via X Money by messaging @ZeusRadls/.test(note) && (await page.locator('[data-testid="tip-panel"] a[href*="x.com"]').count()) === 0, note);
+  const xLink = page.locator('[data-testid="tip-panel"] [data-testid="tip-x-link"]');
+  const xHref = await xLink.getAttribute("href").catch(() => null);
+  const xTarget = await xLink.getAttribute("target").catch(() => null);
+  const xRel = await xLink.getAttribute("rel").catch(() => null);
+  const xText = ((await xLink.textContent().catch(() => "")) || "").trim();
+  ok(G, P, "X Money link opens https://x.com/ZeusRadls", xHref === "https://x.com/ZeusRadls" && xTarget === "_blank" && xRel === "noopener noreferrer" && xText === "Send a tip with X Money on X", `${xHref} target=${xTarget} rel=${xRel} text=${xText}`);
+  const beside = await page.evaluate(() => {
+    const btc = document.querySelector('[data-testid="tip-btc"]');
+    const x = document.querySelector('[data-testid="tip-x"]');
+    const link = document.querySelector('[data-testid="tip-x-link"]');
+    if (!btc || !x || !link) return null;
+    const br = btc.getBoundingClientRect();
+    const xr = x.getBoundingClientRect();
+    const lr = link.getBoundingClientRect();
+    return {
+      overlapY: Math.min(br.bottom, xr.bottom) - Math.max(br.top, xr.top),
+      nextSibling: btc.nextElementSibling === x,
+      xLeft: xr.left,
+      btcRight: br.right,
+      linkLeft: lr.left,
+      linkH: lr.height,
+    };
+  });
+  ok(G, P, "X Money sits beside Bitcoin", !!beside && beside.overlapY > 8 && beside.nextSibling && beside.linkLeft + 1 >= beside.btcRight, JSON.stringify(beside));
+  ok(G, P, "X Money link is at least 44px tall", !!beside && beside.linkH >= 43.5, beside ? `${beside.linkH}px` : "missing");
   const noStripe = await page.evaluate(() => !/stripe/i.test(document.querySelector('[data-testid="tip-panel"]').innerHTML));
   ok(G, P, "no Stripe in tip panel", noStripe);
   const copy = page.locator('[data-testid="tip-btc-copy"]');
@@ -987,7 +1010,7 @@ async function batch2(vp) {
   await pt.click().catch(() => {}); await page.waitForTimeout(400);
   let addr = ((await page.locator('[data-testid="tip-btc-address"]:visible').first().textContent().catch(() => "")) || "").trim();
   ok(B, P, "picker Tip opens the tip panel with the exact address", addr === BTC_ADDR, addr);
-  ok(B, P, "picker tip panel has QR + X note", (await page.locator('[data-testid="tip-btc-qr"]:visible svg').count()) > 0 && /@ZeusRadls/.test(await page.locator('[data-testid="tip-x-note"]:visible').first().textContent().catch(() => "")));
+  ok(B, P, "picker tip panel has QR + X Money link", (await page.locator('[data-testid="tip-btc-qr"]:visible svg').count()) > 0 && (await page.locator('[data-testid="tip-x-link"]:visible').first().getAttribute("href").catch(() => "")) === "https://x.com/ZeusRadls");
   const fitP = await H(page, () => document.documentElement.scrollWidth <= innerWidth + 1);
   ok(B, P, "picker tip modal: no sideways scroll", fitP);
   if (P === "mobile") await page.screenshot({ path: `${SHOTS}/${P}-picker-tip.png` });

@@ -2800,10 +2800,30 @@ body[data-game="kings"] #drag-layer .ghost .card:first-child {
   width: 100%;
   box-sizing: border-box;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
   text-align: center;
   line-height: 1.25;
   text-decoration: none;
+}
+
+/* Below ~420px the X Money card would be too narrow and split words. Stack it under Bitcoin at full width. */
+@media (max-width: 420px) {
+  .tip-options {
+    flex-flow: column nowrap;
+    align-items: stretch;
+  }
+  .tip-options > .tip-btc {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+  }
+  .tip-x {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: 100%;
+  }
 }
 
 .tip-qr:empty {

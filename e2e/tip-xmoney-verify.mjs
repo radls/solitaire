@@ -1,17 +1,19 @@
 // X Money tip option beside Bitcoin. v1.5.4.
 // GITHUB_PAGES=true npm run build, then the preview on :4173 serves dist/.
-//   BASE=http://127.0.0.1:4173/solitaire/ node e2e/tip-xmoney-verify.mjs
+//   SHOTS=/workspace/qa/solitaire-v154-evidence/r2 BASE=http://127.0.0.1:4173/solitaire/ node e2e/tip-xmoney-verify.mjs
 import { mkdirSync } from "node:fs";
 import { chromium, webkit, devices } from "playwright-core";
 
 const BASE = process.env.BASE || "http://127.0.0.1:4173/solitaire/";
-const SHOTS = process.env.SHOTS || "/workspace/qa/solitaire-v154-evidence";
+const SHOTS = process.env.SHOTS || "/workspace/qa/solitaire-v154-evidence/r2";
 const CHROME = process.env.CHROME_PATH || "/usr/bin/google-chrome";
 const BTC = "bc1qqhkwfx9l7umufx66s8kzep8yamtvhafea73fdj";
 const BTC_URI = `bitcoin:${BTC}`;
 const X_URL = "https://x.com/ZeusRadls";
 const X_LABEL = "Send a tip with X Money on X";
+const X_WORDS = X_LABEL.split(/\s+/).filter(Boolean);
 const GC_RE = /goatcounter\.com|gc\.zgo\.at/i;
+const STACK_MAX = 420;
 
 mkdirSync(SHOTS, { recursive: true });
 
@@ -69,6 +71,56 @@ async function openTip(page) {
   await page.waitForSelector('[data-testid="tip-btc-qr"] svg', { timeout: 8000 });
 }
 
+// First and last glyph of each word must share a line box. Mid-word wrap fails this.
+function wordBreakScript() {
+  return (words) => {
+    const el = document.querySelector('[data-testid="tip-x-link"]');
+    if (!el) return { ok: false, reason: "missing link" };
+    const raw = el.textContent || "";
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    let node;
+    while ((node = walker.nextNode())) nodes.push(node);
+    const charRect = (index) => {
+      let left = index;
+      for (const textNode of nodes) {
+        const len = textNode.data.length;
+        if (left < len) {
+          const range = document.createRange();
+          range.setStart(textNode, left);
+          range.setEnd(textNode, left + 1);
+          const rects = [...range.getClientRects()];
+          return rects[0] || range.getBoundingClientRect();
+        }
+        left -= len;
+      }
+      return null;
+    };
+    const broken = [];
+    let searchFrom = 0;
+    for (const word of words) {
+      const start = raw.indexOf(word, searchFrom);
+      if (start < 0) {
+        broken.push({ word, reason: "missing" });
+        continue;
+      }
+      const end = start + word.length - 1;
+      const first = charRect(start);
+      const last = charRect(end);
+      searchFrom = start + word.length;
+      if (!first || !last || first.width === 0 || last.width === 0) {
+        broken.push({ word, reason: "no-rect" });
+        continue;
+      }
+      const slop = Math.min(first.height, last.height) * 0.45;
+      if (Math.abs(first.top - last.top) > slop) {
+        broken.push({ word, firstTop: first.top, lastTop: last.top, firstLeft: first.left, lastLeft: last.left });
+      }
+    }
+    return { ok: broken.length === 0, text: raw.trim(), words, broken };
+  };
+}
+
 async function layoutOf(page) {
   return page.evaluate(() => {
     const btc = document.querySelector('[data-testid="tip-btc"]');
@@ -77,26 +129,47 @@ async function layoutOf(page) {
     const qr = document.querySelector('[data-testid="tip-btc-qr"]');
     const copy = document.querySelector('[data-testid="tip-btc-copy"]');
     const open = document.querySelector('[data-testid="tip-btc-open"]');
+    const row = document.querySelector(".tip-options");
     if (!btc || !x || !link || !qr || !copy || !open) return null;
     const br = btc.getBoundingClientRect();
     const xr = x.getBoundingClientRect();
     const lr = link.getBoundingClientRect();
     const qrBox = qr.getBoundingClientRect();
+    const rowBox = row ? row.getBoundingClientRect() : null;
     return {
       overlapY: Math.min(br.bottom, xr.bottom) - Math.max(br.top, xr.top),
       nextSibling: btc.nextElementSibling === x,
       xLeft: xr.left,
+      xTop: xr.top,
+      xW: xr.width,
+      btcLeft: br.left,
       btcRight: br.right,
+      btcBottom: br.bottom,
+      btcW: br.width,
       linkLeft: lr.left,
       linkH: lr.height,
       qrW: qrBox.width,
       qrH: qrBox.height,
       copyH: copy.getBoundingClientRect().height,
       openH: open.getBoundingClientRect().height,
-      btcW: br.width,
-      xW: xr.width,
+      rowW: rowBox ? rowBox.width : 0,
+      innerWidth: window.innerWidth,
     };
   });
+}
+
+function isStacked(layout) {
+  if (!layout || !layout.nextSibling) return false;
+  const below = layout.xTop + 1 >= layout.btcBottom - 2;
+  const noYOverlap = layout.overlapY <= 2;
+  const aligned = Math.abs(layout.xLeft - layout.btcLeft) <= 4;
+  const full = layout.xW + 2 >= layout.btcW * 0.9 && (layout.rowW === 0 || layout.xW + 4 >= layout.rowW * 0.9);
+  return below && noYOverlap && aligned && full;
+}
+
+function isBeside(layout) {
+  if (!layout || !layout.nextSibling) return false;
+  return layout.overlapY > 8 && layout.xLeft + 1 >= layout.btcRight && layout.linkLeft + 1 >= layout.btcRight;
 }
 
 async function popupUrl(page) {
@@ -124,7 +197,7 @@ async function popupUrl(page) {
   return { popup: url, requested };
 }
 
-async function checkSurface(page, label, shotName) {
+async function checkSurface(page, label, shotName, { stacked }) {
   const errs = watchPage(page);
   await openTip(page);
   await page.screenshot({ path: `${SHOTS}/${shotName}`, animations: "disabled" });
@@ -149,12 +222,15 @@ async function checkSurface(page, label, shotName) {
   ok(`${label} x target rel`, target === "_blank" && rel === "noopener noreferrer", `target=${target} rel=${rel}`);
   ok(`${label} x label`, text === X_LABEL, text);
 
+  const words = await page.evaluate(wordBreakScript(), X_WORDS);
+  ok(`${label} no mid-word breaks`, !!words && words.ok, JSON.stringify(words));
+
   const layout = await layoutOf(page);
-  ok(
-    `${label} side by side`,
-    !!layout && layout.overlapY > 8 && layout.nextSibling && layout.xLeft + 1 >= layout.btcRight && layout.linkLeft + 1 >= layout.btcRight,
-    JSON.stringify(layout),
-  );
+  if (stacked) {
+    ok(`${label} stacked under Bitcoin`, isStacked(layout), JSON.stringify(layout));
+  } else {
+    ok(`${label} side by side`, isBeside(layout), JSON.stringify(layout));
+  }
   ok(`${label} x link 44px`, !!layout && layout.linkH >= 43.5, layout ? `${layout.linkH}px` : "missing");
   ok(`${label} bitcoin controls stay`, !!layout && layout.qrW >= 120 && layout.qrH >= 120 && layout.copyH >= 43.5 && layout.openH >= 43.5, JSON.stringify(layout));
 
@@ -178,28 +254,27 @@ const gcAll = [];
 let chrome;
 let wk;
 
+const chromeSurfaces = [
+  { width: 1280, height: 800, mobile: false, stacked: false, shot: "tip-chromium-1280.png", label: "chromium 1280x800" },
+  { width: 390, height: 844, mobile: true, stacked: true, shot: "tip-chromium-390.png", label: "chromium 390x844" },
+  { width: 360, height: 800, mobile: true, stacked: true, shot: "tip-chromium-360.png", label: "chromium 360x800" },
+  { width: 320, height: 800, mobile: true, stacked: true, shot: "tip-chromium-320.png", label: "chromium 320x800" },
+];
+
 try {
   chrome = await chromium.launch({ executablePath: CHROME, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
 
-  {
-    const ctx = await chrome.newContext({ viewport: { width: 1280, height: 800 } });
-    await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(BASE).origin }).catch(() => {});
-    gcAll.push(attachWatch(ctx));
-    const page = await ctx.newPage();
-    await checkSurface(page, "chromium 1280x800", "tip-chromium-1280x800.png");
-    await ctx.close();
-  }
-
-  {
+  for (const surface of chromeSurfaces) {
     const ctx = await chrome.newContext({
-      viewport: { width: 390, height: 844 },
-      hasTouch: true,
-      isMobile: true,
+      viewport: { width: surface.width, height: surface.height },
+      hasTouch: surface.mobile,
+      isMobile: surface.mobile,
     });
     await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(BASE).origin }).catch(() => {});
     gcAll.push(attachWatch(ctx));
     const page = await ctx.newPage();
-    await checkSurface(page, "chromium 390x844", "tip-chromium-390x844.png");
+    ok(`${surface.label} expects ${surface.stacked ? "stack" : "row"}`, surface.width <= STACK_MAX ? surface.stacked : !surface.stacked, `width=${surface.width}`);
+    await checkSurface(page, surface.label, surface.shot, { stacked: surface.stacked });
     await ctx.close();
   }
 
@@ -213,7 +288,7 @@ try {
     const ctx = await wk.newContext({ ...devices["iPhone 13"] });
     gcAll.push(attachWatch(ctx));
     const page = await ctx.newPage();
-    await checkSurface(page, "webkit iPhone 13", "tip-webkit-iphone13.png");
+    await checkSurface(page, "webkit iPhone 13", "tip-webkit-iphone13.png", { stacked: true });
     await ctx.close();
   }
 } finally {

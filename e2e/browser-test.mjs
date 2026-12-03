@@ -156,12 +156,20 @@ async function tipCheck(page, G, P) {
       overlapY: Math.min(br.bottom, xr.bottom) - Math.max(br.top, xr.top),
       nextSibling: btc.nextElementSibling === x,
       xLeft: xr.left,
+      xTop: xr.top,
+      xW: xr.width,
+      btcLeft: br.left,
       btcRight: br.right,
+      btcBottom: br.bottom,
+      btcW: br.width,
       linkLeft: lr.left,
       linkH: lr.height,
+      innerWidth: window.innerWidth,
     };
   });
-  ok(G, P, "X Money sits beside Bitcoin", !!beside && beside.overlapY > 8 && beside.nextSibling && beside.linkLeft + 1 >= beside.btcRight, JSON.stringify(beside));
+  const stacked = !!beside && beside.nextSibling && beside.xTop + 1 >= beside.btcBottom - 2 && beside.overlapY <= 2 && Math.abs(beside.xLeft - beside.btcLeft) <= 4 && beside.xW + 2 >= beside.btcW * 0.9;
+  const row = !!beside && beside.nextSibling && beside.overlapY > 8 && beside.linkLeft + 1 >= beside.btcRight;
+  ok(G, P, P === "mobile" ? "X Money stacks under Bitcoin on a narrow viewport" : "X Money sits beside Bitcoin", P === "mobile" ? stacked : row, JSON.stringify(beside));
   ok(G, P, "X Money link is at least 44px tall", !!beside && beside.linkH >= 43.5, beside ? `${beside.linkH}px` : "missing");
   const noStripe = await page.evaluate(() => !/stripe/i.test(document.querySelector('[data-testid="tip-panel"]').innerHTML));
   ok(G, P, "no Stripe in tip panel", noStripe);

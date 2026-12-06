@@ -3617,12 +3617,11 @@ body[data-game="history"] .table {
 
 @keyframes combo-shake {
   0% { transform: translate3d(0, 0, 0); }
-  8% { transform: translate3d(calc(var(--combo-amp) * -1), 0, 0); }
-  18% { transform: translate3d(calc(var(--combo-amp) * -1), 0, 0); }
-  30% { transform: translate3d(var(--combo-amp), 0, 0); }
-  44% { transform: translate3d(var(--combo-amp), 0, 0); }
-  58% { transform: translate3d(calc(var(--combo-amp) * -0.62), 0, 0); }
-  74% { transform: translate3d(calc(var(--combo-amp) * 0.38), 0, 0); }
+  12% { transform: translate3d(calc(var(--combo-amp) * -1), 0, 0); }
+  34% { transform: translate3d(calc(var(--combo-amp) * -1), 0, 0); }
+  48% { transform: translate3d(var(--combo-amp), 0, 0); }
+  70% { transform: translate3d(var(--combo-amp), 0, 0); }
+  84% { transform: translate3d(calc(var(--combo-amp) * -0.45), 0, 0); }
   100% { transform: translate3d(0, 0, 0); }
 }
 
@@ -3635,8 +3634,10 @@ body[data-game="history"] .table {
 }
 
 @media (max-width: 640px) {
+  /* Sit on the felt, above the thumb bar. The win dialog is top-aligned, so this stays off its buttons. */
   .combo-word {
-    top: 6.55rem;
+    top: auto;
+    bottom: calc(var(--thumb-h, 4.6rem) + 0.85rem);
   }
 }
 

@@ -37,6 +37,7 @@ import {
 } from "./daily.js";
 import { winCelebrateHTML } from "./celebrate.js";
 import { dismissWinEffects, presentWinEffects } from "./win-effects.js";
+import { clearCombo, offerCombo } from "./combo-effects.js";
 import { bumpWinStreak, coerceStreak, notePersonalBest, personalBestHTML } from "./records.js";
 import { createDealTracker, stampNewDeal } from "./history-tracker.js";
 import { abandonsStreak, dailyAlongsidePlan, flattenSlots, isDailyBoard, placeBoard, takeSlots } from "./slots.js";
@@ -666,6 +667,7 @@ export function mount(options = {}) {
     session.animating = false;
     if (session.autoTimer) window.clearTimeout(session.autoTimer);
     session.autoTimer = 0;
+    clearCombo();
   }
 
   function stopAuto() {
@@ -724,6 +726,7 @@ export function mount(options = {}) {
   }
 
   function startDeal(dealNumber, extra = {}) {
+    clearCombo();
     if (!acceptLive()) return;
     const startingDaily = !!(extra.daily || extra.dailyKey) && !extra.pick;
     if (abandonsStreak(session.state, { toDaily: startingDaily })) session.stats.streak = 0;
@@ -806,18 +809,27 @@ export function mount(options = {}) {
   }
 
   async function pumpAuto(token) {
+    let moved = 0;
+    let intact = true;
     while (slides.chainIs(token) && alive && !session.state.won && !isWon(session.state)) {
-      if (!acceptLive()) break;
+      if (!acceptLive()) {
+        intact = false;
+        break;
+      }
       const finishMode = isTriviallySolvable(session.state);
       const before = session.state;
       const result = foundationStep(before, { safeOnly: !finishMode });
       if (!result.ok) break;
+      moved += 1;
       session.landedId = foundationLandedId(before, result.state);
       markFoundationGlow(before, result.state);
       session.state = result.state;
       session.selected = null;
       session.hintMove = null;
-      if (!persist(true)) break;
+      if (!persist(true)) {
+        intact = false;
+        break;
+      }
       slides.setFast(true);
       render();
       if (session.state.won || isWon(session.state)) {
@@ -827,6 +839,9 @@ export function mount(options = {}) {
       if (isTriviallySolvable(session.state)) setStatus("Finishing…");
       if (!slides.chainIs(token)) break;
       await slides.whenDone();
+    }
+    if (intact && alive && slides.chainIs(token)) {
+      offerCombo(moved, !!(session.state?.won || (session.state && isWon(session.state))));
     }
   }
 

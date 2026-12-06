@@ -3571,3 +3571,78 @@ body[data-game="history"] .table {
     transition: none !important;
   }
 }
+
+/* Auto-clear combo. The word never takes taps. The shake is capped in combo-plan.js. */
+.combo-word {
+  position: fixed;
+  z-index: 70;
+  left: 50%;
+  top: 6.85rem;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0;
+  max-width: calc(100vw - 1rem);
+  box-sizing: border-box;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  text-align: center;
+  white-space: nowrap;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(1.35rem, 7vw, 2.55rem);
+  line-height: 1.1;
+  letter-spacing: 0.03em;
+  color: #fff6d8;
+  text-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.7),
+    0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+.combo-word[data-combo-board="1"] {
+  font-size: clamp(1.5rem, 7.6vw, 2.9rem);
+  letter-spacing: 0.06em;
+}
+
+.combo-word[data-combo-tone="bedtime"] {
+  color: rgba(186, 170, 128, 0.9);
+  text-shadow: none;
+  font-size: clamp(1.05rem, 5.4vw, 1.85rem);
+  letter-spacing: 0.02em;
+}
+
+.combo-word[data-combo-board="1"][data-combo-tone="bedtime"] {
+  font-size: clamp(1.15rem, 6vw, 2.05rem);
+}
+
+@keyframes combo-shake {
+  0% { transform: translate3d(0, 0, 0); }
+  8% { transform: translate3d(calc(var(--combo-amp) * -1), 0, 0); }
+  18% { transform: translate3d(calc(var(--combo-amp) * -1), 0, 0); }
+  30% { transform: translate3d(var(--combo-amp), 0, 0); }
+  44% { transform: translate3d(var(--combo-amp), 0, 0); }
+  58% { transform: translate3d(calc(var(--combo-amp) * -0.62), 0, 0); }
+  74% { transform: translate3d(calc(var(--combo-amp) * 0.38), 0, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+#app.combo-shake {
+  animation-name: combo-shake;
+  animation-duration: var(--combo-ms, 280ms);
+  animation-timing-function: linear;
+  animation-iteration-count: 1;
+  animation-fill-mode: none;
+}
+
+@media (max-width: 640px) {
+  .combo-word {
+    top: 6.55rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app.combo-shake {
+    animation: none !important;
+    transform: none !important;
+  }
+}

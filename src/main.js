@@ -15,6 +15,7 @@ import { bedtimeLine, bedtimeNoteHTML, syncPickerBedtimeNote } from "./bedtime-n
 import { bootCardMotion } from "./card-backs.js";
 import { appVersionLabel } from "./app-version.js";
 import { stopWinEffects } from "./win-effects.js";
+import { clearCombo } from "./combo-effects.js";
 import {
   applyTableTheme,
   DEFAULT_TABLE_ID,
@@ -115,6 +116,7 @@ function syncHooks() {
 
 function unmountActive() {
   stopWinEffects();
+  clearCombo();
   active?.unmount?.();
   active = null;
 }

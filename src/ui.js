@@ -39,6 +39,7 @@ import { creditHTML, stuckTipHTML, tipEntryHTML, toggleTipPanel, winScreenTipHTM
 import { canResume, creditDailyWin, dailyDoneText, dailySeed, seedStatusText, todayKey, tomorrowDealHTML } from "./daily.js";
 import { winCelebrateHTML } from "./celebrate.js";
 import { dismissWinEffects, presentWinEffects } from "./win-effects.js";
+import { clearCombo, offerCombo } from "./combo-effects.js";
 import { hintFromSelector } from "./hint-target.js";
 import { scheduleGlowClear, stopBoardPaint } from "./board-timers.js";
 import { bumpWinStreak, notePersonalBest, personalBestHTML } from "./records.js";
@@ -89,7 +90,7 @@ export function mount(options = {}) {
       <button type="button" class="btn" id="btn-undo" data-testid="btn-undo" title="Undo (U)">Undo</button>
       <button type="button" class="btn" id="btn-new" data-testid="btn-new" title="New game (N)">New</button>
       <button type="button" class="btn" id="btn-hint" data-testid="btn-hint" title="Hint (H)">Hint</button>
-      <button type="button" class="btn" id="btn-finish" hidden title="Send remaining cards to foundations (A)">Finish</button>
+      <button type="button" class="btn" id="btn-finish" data-testid="btn-finish" hidden title="Send remaining cards to foundations (A)">Finish</button>
       <button type="button" class="icon-btn" id="btn-mute" data-testid="btn-sound" aria-label="Turn sound on"></button>
       <button type="button" class="icon-btn" id="btn-help" aria-label="Help">?</button>`;
   }
@@ -145,6 +146,7 @@ export function mount(options = {}) {
     session.finishFast = false;
     if (session.autoTimer) window.clearTimeout(session.autoTimer);
     session.autoTimer = 0;
+    clearCombo();
   }
 
   const params = new URLSearchParams(location.search);
@@ -881,6 +883,7 @@ export function mount(options = {}) {
   }
 
   function startNewGame(drawCount = session.state.drawCount, seed, extra = {}) {
+    clearCombo();
     if (!acceptLive()) return;
     if (drawCount && typeof drawCount === "object") {
       extra = drawCount;
@@ -1068,13 +1071,19 @@ export function mount(options = {}) {
     const token = slides.beginChain();
     session.finishing = true;
     session.finishFast = false;
+    let chain = 0;
+    let intact = true;
     try {
       while (slides.chainIs(token) && canAutoComplete(session.state) && !session.state.won) {
         const result = autoCompleteStep(session.state);
         if (!result.ok) break;
         if (session.finishFast) slides.setInstant(true);
         else slides.setFast(true);
-        if (!commit(result, "place")) break;
+        if (!commit(result, "place")) {
+          intact = false;
+          break;
+        }
+        if (Number.isInteger(result.foundationIndex)) chain += 1;
         if (!slides.chainIs(token)) break;
         if (session.finishFast) {
           slides.finishNow();
@@ -1083,7 +1092,10 @@ export function mount(options = {}) {
         await slides.whenDone();
       }
     } finally {
-      if (slides.chainIs(token)) session.finishing = false;
+      if (slides.chainIs(token)) {
+        session.finishing = false;
+        if (intact) offerCombo(chain, !!session.state?.won);
+      }
     }
   }
 

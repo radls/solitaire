@@ -83,13 +83,23 @@ function dropShake() {
     shakeTimer = 0;
   }
   const root = shakeRoot;
-  shakeRoot = null;
   if (!root?.classList) return;
   root.classList.remove("combo-shake");
   if (root.dataset) delete root.dataset.comboShake;
-  root.style?.removeProperty?.("--combo-amp");
-  root.style?.removeProperty?.("--combo-ms");
   root.removeEventListener?.("animationend", onShakeEnd);
+}
+
+function clearShakeStyle() {
+  dropShake();
+  const root = shakeRoot || doc()?.getElementById?.("app");
+  shakeRoot = null;
+  if (!root?.style) return;
+  root.style.removeProperty?.("--combo-amp");
+  root.style.removeProperty?.("--combo-ms");
+  if (root.dataset) {
+    delete root.dataset.comboAmp;
+    delete root.dataset.comboMs;
+  }
 }
 
 function onShakeEnd(event) {
@@ -105,7 +115,11 @@ function applyShake(plan) {
   root.style?.setProperty?.("--combo-amp", `${plan.shake.amplitudePx}px`);
   root.style?.setProperty?.("--combo-ms", `${plan.shake.durationMs}ms`);
   root.classList.add("combo-shake");
-  if (root.dataset) root.dataset.comboShake = "1";
+  if (root.dataset) {
+    root.dataset.comboShake = "1";
+    root.dataset.comboAmp = String(plan.shake.amplitudePx);
+    root.dataset.comboMs = String(plan.shake.durationMs);
+  }
   root.addEventListener?.("animationend", onShakeEnd);
   const ms = Math.max(0, plan.shake.durationMs) + 80;
   const timeout = view().setTimeout?.bind(view());
@@ -123,7 +137,7 @@ function dropWord() {
 
 export function clearCombo() {
   dropWord();
-  dropShake();
+  clearShakeStyle();
   current = null;
   unbind();
   publish();

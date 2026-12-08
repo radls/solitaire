@@ -109,7 +109,9 @@ describe("winTipHTML", () => {
     expect(streakAt).toBeGreaterThanOrEqual(0);
     expect(buttonAt).toBeGreaterThan(streakAt);
     expect(loud).toContain("3 wins in a row. If these games help you unwind, a few tokens are always welcome.");
-    expect(loud).not.toMatch(/<a\b/i);
+    expect(loud).toContain('data-testid="win-xmoney-link"');
+    expect(loud).toContain(">Donate with X Money</a>");
+    expect(loud.indexOf('data-testid="tip-streak"')).toBeLessThan(loud.indexOf('data-testid="win-xmoney-link"'));
   });
 });
 
@@ -231,18 +233,22 @@ describe("tipSections", () => {
     expect(first).toContain("Enjoying a quiet game? A small BTC tip keeps it going.");
     expect(first).toContain('data-testid="btn-tip"');
     expect(first).toContain("Donate BTC for tokens for Grok Bot");
+    expect(first).toContain('data-testid="win-xmoney-link"');
+    expect(first).toContain(">Donate with X Money</a>");
     expect(first).not.toContain("tip-streak");
     expect(first).not.toMatch(/!/);
-    expect(first).not.toMatch(/<a\b|https?:|x\.com|stripe/i);
+    expect(first).not.toMatch(/stripe/i);
 
     const again = winScreenTipHTML(4, "2026-10-10", storage);
     expect(again).not.toContain("tip-cta");
     expect(again).toContain('data-testid="btn-tip"');
     expect(again).toContain('data-testid="tip-streak"');
+    expect(again).toContain('data-testid="win-xmoney-link"');
     expect(stuckTipHTML("2026-10-10", storage)).toBe("");
 
     const next = stuckTipHTML("2026-10-11", storage);
     expect(next).toContain('data-testid="tip-cta"');
+    expect(next).not.toMatch(/x\.com|win-xmoney-link/i);
     expect(winScreenTipHTML(1, "2026-10-11", storage)).not.toContain("tip-cta");
     expect(winScreenTipHTML(1, "2026-10-11", storage)).toContain('data-testid="btn-tip"');
   });
@@ -352,7 +358,7 @@ describe("tipSections", () => {
     expect(html).not.toMatch(/stripe/i);
   });
 
-  it("keeps the X Money link out of the win screen, CTA, and entry HTML", () => {
+  it("shows one X Money link on the win screen and the once-a-day win CTA, and keeps it off stuck and the tip entry", () => {
     const box = {};
     const storage = {
       getItem(key) {
@@ -362,9 +368,92 @@ describe("tipSections", () => {
         box[key] = String(value);
       },
     };
-    expect(winScreenTipHTML(2, "2026-12-03", storage)).not.toMatch(/x\.com|tip-x-link/i);
-    expect(tipCtaHTML()).not.toMatch(/x\.com|tip-x-link/i);
-    expect(tipEntryHTML("picker-tip")).not.toMatch(/x\.com|tip-x-link/i);
+    const link =
+      '<a class="btn tip-btn" href="https://x.com/ZeusRadls" target="_blank" rel="noopener noreferrer" data-testid="win-xmoney-link">Donate with X Money</a>';
+    const btc =
+      '<button type="button" class="btn tip-btn" data-act="tip" data-testid="btn-tip">Donate BTC for tokens for Grok Bot</button>';
+
+    const cta = winScreenTipHTML(2, "2026-12-03", storage);
+    expect(cta).toContain('data-testid="tip-cta"');
+    expect(cta).toContain("Enjoying a quiet game? A small BTC tip keeps it going.");
+    expect(cta.match(/data-testid="win-xmoney-link"/g)).toHaveLength(1);
+    expect(cta).toContain(link);
+    expect(cta).toContain(btc);
+    expect(cta.indexOf(btc)).toBeLessThan(cta.indexOf(link));
+    expect(cta).not.toContain("tip-x-link");
+    expect(cta).not.toMatch(/data-goatcounter/i);
+
+    const quiet = winTipHTML(2);
+    expect(quiet).not.toContain("tip-cta");
+    expect(quiet.match(/data-testid="win-xmoney-link"/g)).toHaveLength(1);
+    expect(quiet).toContain(link);
+    expect(quiet).toContain(btc);
+    expect(quiet.indexOf(btc)).toBeLessThan(quiet.indexOf(link));
+
+    const again = winScreenTipHTML(1, "2026-12-03", storage);
+    expect(again).not.toContain("tip-cta");
+    expect(again.match(/data-testid="win-xmoney-link"/g)).toHaveLength(1);
+    expect(again).toContain(link);
+
+    const stuck = stuckTipHTML("2026-12-04", storage);
+    expect(stuck).toContain('data-testid="tip-cta"');
+    expect(stuck).toContain(btc);
+    expect(stuck).not.toMatch(/x\.com|win-xmoney-link|tip-x-link/i);
+    expect(tipCtaHTML()).not.toMatch(/x\.com|win-xmoney-link|tip-x-link/i);
+    expect(tipEntryHTML("picker-tip")).not.toMatch(/x\.com|win-xmoney-link|tip-x-link/i);
+  });
+
+  it("hides the win-screen X Money link when the handle is empty", () => {
+    for (const handle of ["", "   ", "@"]) {
+      const config = { TIP_X_HANDLE: handle };
+      const quiet = winTipHTML(2, config);
+      expect(quiet).toContain('data-testid="btn-tip"');
+      expect(quiet).toContain("Donate BTC for tokens for Grok Bot");
+      expect(quiet).not.toContain("win-xmoney-link");
+      expect(quiet).not.toContain("Donate with X Money");
+      expect(quiet).not.toMatch(/<a\b|x\.com/i);
+
+      const box = {};
+      const storage = {
+        getItem(key) {
+          return Object.prototype.hasOwnProperty.call(box, key) ? box[key] : null;
+        },
+        setItem(key, value) {
+          box[key] = String(value);
+        },
+      };
+      const cta = winScreenTipHTML(1, "2026-12-08", storage, config);
+      expect(cta).toContain('data-testid="tip-cta"');
+      expect(cta).toContain('data-testid="btn-tip"');
+      expect(cta).not.toContain("win-xmoney-link");
+      expect(cta).not.toMatch(/<a\b|x\.com/i);
+      expect(tipCtaHTML({ xMoney: true, config })).not.toMatch(/<a\b|x\.com|win-xmoney-link/i);
+    }
+  });
+
+  it("strips a leading @ from the win-screen X Money handle", () => {
+    for (const handle of ["@ZeusRadls", "@@ZeusRadls", "  @ZeusRadls  "]) {
+      const html = winTipHTML(0, { TIP_X_HANDLE: handle });
+      expect(html).toContain('href="https://x.com/ZeusRadls"');
+      expect(html).toContain(">Donate with X Money</a>");
+      expect(html).toContain('target="_blank"');
+      expect(html).toContain('rel="noopener noreferrer"');
+      expect(html).not.toContain("%40");
+      expect(html).not.toContain("x.com/@");
+    }
+    const box = {};
+    const storage = {
+      getItem(key) {
+        return Object.prototype.hasOwnProperty.call(box, key) ? box[key] : null;
+      },
+      setItem(key, value) {
+        box[key] = String(value);
+      },
+    };
+    const cta = winScreenTipHTML(0, "2026-12-20", storage, { TIP_X_HANDLE: "@ZeusRadls" });
+    expect(cta).toContain('href="https://x.com/ZeusRadls"');
+    expect(cta).toContain(">Donate with X Money</a>");
+    expect(cta).not.toContain("%40");
   });
 
   it("omits the share link when the site URL is empty", () => {

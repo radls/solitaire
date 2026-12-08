@@ -2309,6 +2309,10 @@ body[data-game="kings"] #drag-layer .ghost .card:first-child {
 }
 
 .tip-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.5rem;
   margin-top: 0.75rem;
   min-width: 0;
   max-width: 100%;
@@ -2323,15 +2327,34 @@ body[data-game="kings"] #drag-layer .ghost .card:first-child {
 }
 
 .tip-offer .btn.tip-btn {
-  width: 100%;
+  /* 13rem is wide enough that two controls wrap to full-width rows on a phone,
+     and still share one row inside the desktop win modal. No width breakpoint. */
+  flex: 1 1 13rem;
+  width: auto;
+  min-width: min(100%, 13rem);
+  max-width: 100%;
   min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
   white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
   line-height: 1.25;
   padding: 0.5rem 0.85rem;
+}
+
+.tip-offer a.btn.tip-btn,
+.tip-offer a.btn.tip-btn:visited,
+.tip-offer a.btn.tip-btn:hover,
+.tip-offer a.btn.tip-btn:focus,
+.tip-offer a.btn.tip-btn:focus-visible {
+  font: inherit;
+  color: var(--gold);
+  cursor: pointer;
+  text-decoration: none;
 }
 
 .help-tip-row {

@@ -43,6 +43,7 @@ export function streakLine(streak) {
 }
 
 const X_MONEY_LABEL = "Send a tip with X Money on X";
+const WIN_XMONEY_LABEL = "Donate with X Money";
 
 function xProfileHref(handle) {
   return `https://x.com/${encodeURIComponent(handle)}`;
@@ -88,11 +89,28 @@ export function tipButtonHTML() {
   return `<button type="button" class="btn tip-btn" data-act="tip" data-testid="btn-tip">${TIP_CTA}</button>`;
 }
 
-/** Streak line (only at 3+) and the tip button, on their own rows under the win stats. */
-export function winTipHTML(streak) {
+function liveTipConfig() {
+  return { TIP_BTC_ADDRESS, TIP_X_HANDLE, SITE_URL };
+}
+
+/** Win-screen profile link. Empty when the handle is blank. Not used on the stuck panel or the tip entry. */
+function winXMoneyLinkHTML(config) {
+  const sections = tipSections(config === undefined ? liveTipConfig() : config);
+  if (!sections.x) return "";
+  const href = escapeHtml(sections.xHref);
+  return `<a class="btn tip-btn" href="${href}" target="_blank" rel="noopener noreferrer" data-testid="win-xmoney-link">${escapeHtml(WIN_XMONEY_LABEL)}</a>`;
+}
+
+function tipOfferHTML({ xMoney = false, config } = {}) {
+  const link = xMoney ? winXMoneyLinkHTML(config) : "";
+  return `<div class="tip-offer">${tipButtonHTML()}${link}</div>`;
+}
+
+/** Streak line (only at 3+) and the tip controls, under the win stats. */
+export function winTipHTML(streak, config) {
   const line = streakLine(streak);
   const note = line ? `<p class="tip-streak" data-testid="tip-streak">${escapeHtml(line)}</p>` : "";
-  return `${note}<div class="tip-offer">${tipButtonHTML()}</div>`;
+  return `${note}${tipOfferHTML({ xMoney: true, config })}`;
 }
 
 /** Soft entry that opens the tip panel. Picker and Help use this; it is not the once-a-day CTA. */
@@ -119,9 +137,13 @@ export function creditHTML(testId, email = CONTACT_EMAIL) {
   return `${credit}<p class="credit contact">Questions or ideas: <a href="mailto:${safe}" data-testid="${contactId}">${safe}</a></p>`;
 }
 
-/** One calm line and the tip button. Shown at most once per local calendar day. */
-export function tipCtaHTML() {
-  return `<div class="tip-cta" data-testid="tip-cta"><p>${escapeHtml(TIP_CTA_LINE)}</p><div class="tip-offer">${tipButtonHTML()}</div></div>`;
+/**
+ * One calm line and the tip button. Shown at most once per local calendar day.
+ * `xMoney` adds the win-screen profile link. The stuck panel omits it.
+ */
+export function tipCtaHTML(options) {
+  const opts = options && typeof options === "object" ? options : {};
+  return `<div class="tip-cta" data-testid="tip-cta"><p>${escapeHtml(TIP_CTA_LINE)}</p>${tipOfferHTML({ xMoney: !!opts.xMoney, config: opts.config })}</div>`;
 }
 
 /**
@@ -174,21 +196,22 @@ export function markTipCta(today, storage) {
   }
 }
 
-function claimTipCta(today, storage) {
+function claimTipCta(today, storage, options) {
   const day = typeof today === "string" && today.trim() ? today.trim() : todayKey();
   if (!shouldShowTipCta(readTipCtaDay(storage), day)) return "";
   markTipCta(day, storage);
-  return tipCtaHTML();
+  return tipCtaHTML(options);
 }
 
 /**
  * Win screens. The first end-of-game of the local day gets the CTA.
- * Later wins that day keep the small tip button.
+ * Later wins that day keep the small tip button. Both include the X Money link.
+ * Pass `config` to override `TIP_X_HANDLE` (an empty handle hides the link).
  */
-export function winScreenTipHTML(streak, today, storage) {
-  const cta = claimTipCta(today, storage);
+export function winScreenTipHTML(streak, today, storage, config) {
+  const cta = claimTipCta(today, storage, { xMoney: true, config });
   if (cta) return cta;
-  return winTipHTML(streak);
+  return winTipHTML(streak, config);
 }
 
 /** Round-over tip. A loss does not claim the once-a-day donate prompt. */

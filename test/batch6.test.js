@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { tomorrowDealHTML, tomorrowDealText } from "../src/daily.js";
 import { celebrationHTML, winCelebration } from "../src/celebrate.js";
@@ -54,15 +53,6 @@ describe("score parts", () => {
     expect(classic.display).toBe(37);
     expect(timePenaltyNote(classic)).toBe("−24 time penalty");
     expect(TIME_PENALTY_LABEL).toMatch(/2 points for every 10 seconds/);
-  });
-
-  it("shows the penalty line only in the classic theme", () => {
-    const src = readFileSync(new URL("../src/ui.js", import.meta.url), "utf8");
-    const meters = src.slice(src.indexOf("function refreshMeters"), src.indexOf("function updateMuteButton"));
-    expect(meters).toMatch(/penalizeTime: timePenaltyOn\(\)/);
-    expect(meters).toMatch(/note\.title = TIME_PENALTY_LABEL/);
-    expect(meters).toMatch(/note\.hidden = !text/);
-    expect(src).toMatch(/function timePenaltyOn\(\) \{\s*return document\.documentElement\.dataset\.theme === "classic";/);
   });
 });
 

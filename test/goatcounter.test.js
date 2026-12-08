@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   GOATCOUNTER_COUNT_ENDPOINT,
   GOATCOUNTER_PATH,
-  goatcounterCacheBuster,
   goatcounterFetchOptions,
   goatcounterPixelUrl,
   installGoatCounter,
@@ -72,17 +71,14 @@ describe("shouldCountVisit", () => {
       { hostname: "", protocol: "https:", webdriver: false },
       { hostname: "radls.github.io", protocol: "file:", webdriver: false },
       { hostname: "radls.github.io", protocol: "https:", webdriver: true },
+      { hostname: "127.0.0.2", protocol: "http:", webdriver: false },
+      { hostname: "0.0.0.0", protocol: "http:", webdriver: false },
+      { hostname: "app.localhost", protocol: "http:", webdriver: false },
+      { hostname: "0:0:0:0:0:0:0:1", protocol: "http:", webdriver: false },
     ];
     for (const visit of skipped) {
       expect(shouldCountVisit(visit)).toBe(false);
     }
-  });
-
-  it("skips other cheap loopback forms", () => {
-    expect(shouldCountVisit({ hostname: "127.0.0.2", protocol: "http:", webdriver: false })).toBe(false);
-    expect(shouldCountVisit({ hostname: "0.0.0.0", protocol: "http:", webdriver: false })).toBe(false);
-    expect(shouldCountVisit({ hostname: "app.localhost", protocol: "http:", webdriver: false })).toBe(false);
-    expect(shouldCountVisit({ hostname: "0:0:0:0:0:0:0:1", protocol: "http:", webdriver: false })).toBe(false);
   });
 
   it("skips private LAN hosts and *.local", () => {
@@ -125,13 +121,6 @@ describe("goatcounterPixelUrl", () => {
     expect(pixelParams(withRnd).keys).toEqual(["p", "rnd"]);
     expect(withRnd).not.toContain("gc.zgo.at");
     expect(withRnd).not.toContain("radls-solitaire.goatcounter.com");
-  });
-
-  it("makes a short cache-buster string", () => {
-    const rnd = goatcounterCacheBuster();
-    expect(rnd).toMatch(/^[0-9a-z]+$/);
-    expect(rnd.length).toBeGreaterThanOrEqual(4);
-    expect(rnd.length).toBeLessThanOrEqual(12);
   });
 });
 

@@ -36,9 +36,6 @@ describe("resolveBuildSha", () => {
       root: "/nope",
       exec: () => { throw new Error("git should not run"); },
     })).toBe("22b7504");
-  });
-
-  it("lowercases an uppercase GITHUB_SHA", () => {
     expect(resolveBuildSha({
       env: { GITHUB_SHA: "22B75049F19BD57BF0EB6E72E9A5F1B59B701E80" },
     })).toBe("22b7504");

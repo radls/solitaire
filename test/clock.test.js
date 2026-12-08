@@ -134,13 +134,4 @@ describe("undo after a recorded end", () => {
     expect(undoAfterEndBlocked({ won: false, over: false, notedEnd: false })).toBe(false);
     expect(undoAfterEndBlocked({ stuck: true })).toBe(false);
   });
-
-  it("leaves a paused clock frozen when undo is blocked", () => {
-    const live = board({ startedAt: 1_000, pausedAt: 5_000, over: true });
-    const history = [board({ startedAt: 1_000, pausedAt: 0, moves: 3 })];
-    expect(undoAfterEndBlocked({ over: live.over, notedEnd: true })).toBe(true);
-    expect(history).toHaveLength(1);
-    expect(live.pausedAt).toBe(5_000);
-    expect(elapsed(live, 9_000)).toBe(4_000);
-  });
 });

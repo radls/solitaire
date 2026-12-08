@@ -65,21 +65,17 @@ describe("dailyFreeCellDeal", () => {
 });
 
 describe("nextDailyStreak", () => {
-  it("continues a streak on the next day and updates the best", () => {
-    const stats = { dailyStreak: 2, dailyBest: 2, dailyLast: "2026-10-08", won: 4 };
-    const next = nextDailyStreak(stats, "2026-10-09");
-    expect(next).toEqual({ dailyStreak: 3, dailyBest: 3, dailyLast: "2026-10-09" });
-    expect(stats.dailyStreak).toBe(2);
-  });
-
-  it("crosses a month boundary", () => {
-    const next = nextDailyStreak({ dailyStreak: 4, dailyBest: 4, dailyLast: "2026-09-30" }, "2026-10-01");
-    expect(next).toEqual({ dailyStreak: 5, dailyBest: 5, dailyLast: "2026-10-01" });
-  });
-
-  it("crosses a year boundary", () => {
-    const next = nextDailyStreak({ dailyStreak: 6, dailyBest: 6, dailyLast: "2025-12-31" }, "2026-01-01");
-    expect(next).toEqual({ dailyStreak: 7, dailyBest: 7, dailyLast: "2026-01-01" });
+  it("continues a streak on the next day, including month and year boundaries", () => {
+    const cases = [
+      [{ dailyStreak: 2, dailyBest: 2, dailyLast: "2026-10-08", won: 4 }, "2026-10-09", { dailyStreak: 3, dailyBest: 3, dailyLast: "2026-10-09" }],
+      [{ dailyStreak: 4, dailyBest: 4, dailyLast: "2026-09-30" }, "2026-10-01", { dailyStreak: 5, dailyBest: 5, dailyLast: "2026-10-01" }],
+      [{ dailyStreak: 6, dailyBest: 6, dailyLast: "2025-12-31" }, "2026-01-01", { dailyStreak: 7, dailyBest: 7, dailyLast: "2026-01-01" }],
+    ];
+    for (const [stats, key, expected] of cases) {
+      const before = { ...stats };
+      expect(nextDailyStreak(stats, key)).toEqual(expected);
+      expect(stats).toEqual(before);
+    }
   });
 
   it("resets after a gap and keeps a higher best", () => {

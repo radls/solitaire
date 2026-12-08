@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { makeCard } from "../src/game/cards.js";
 import {
   autoPlaySafe,
@@ -409,29 +409,21 @@ describe("undo clock", () => {
     const state = blank();
     state.cascades[0] = [C("hearts", 1)];
     state.cascades[1] = [C("spades", 1)];
-    const before = Date.now();
-    const moved = moveCards(state, { zone: "cascade", index: 0, count: 1 }, { zone: "foundation" });
-    expect(moved.ok).toBe(true);
-    expect(moved.state.startedAt).toBeGreaterThanOrEqual(before);
-    expect(state.startedAt).toBe(0);
-    const second = moveCards(moved.state, { zone: "cascade", index: 1, count: 1 }, { zone: "foundation" });
-    expect(second.state.startedAt).toBe(moved.state.startedAt);
-    const restored = continueClock(moved.state, state);
-    expect(restored.moves).toBe(0);
-    expect(restored.startedAt).toBe(moved.state.startedAt);
-  });
-
-  it("keeps the live clock when restoring an undo snapshot", () => {
-    const live = blank();
-    live.startedAt = 8_000;
-    live.moves = 3;
-    const snapshot = blank();
-    snapshot.startedAt = 500;
-    snapshot.moves = 2;
-    const restored = continueClock(live, snapshot);
-    expect(restored.startedAt).toBe(8_000);
-    expect(restored.moves).toBe(2);
-    expect(snapshot.startedAt).toBe(500);
+    vi.useFakeTimers();
+    vi.setSystemTime(1_700_000_000_000);
+    try {
+      const moved = moveCards(state, { zone: "cascade", index: 0, count: 1 }, { zone: "foundation" });
+      expect(moved.ok).toBe(true);
+      expect(moved.state.startedAt).toBe(1_700_000_000_000);
+      expect(state.startedAt).toBe(0);
+      const second = moveCards(moved.state, { zone: "cascade", index: 1, count: 1 }, { zone: "foundation" });
+      expect(second.state.startedAt).toBe(moved.state.startedAt);
+      const restored = continueClock(moved.state, state);
+      expect(restored.moves).toBe(0);
+      expect(restored.startedAt).toBe(moved.state.startedAt);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

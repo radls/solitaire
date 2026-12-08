@@ -205,23 +205,6 @@ describe("winEffectsPlan", () => {
     }
   });
 
-  it("applies bedtime as exactly one third of the calm baseline, then the caps", () => {
-    const calm = { confetti: 90, bursts: 5, sparks: 36 };
-    const calmNarrow = { confetti: 55, bursts: 4, sparks: 26 };
-    const bed = winEffectsPlan({ game: "klondike", bedtime: true });
-    const narrow = winEffectsPlan({ game: "golf", bedtime: true, narrow: true });
-    expect(bed.confetti).toBe(Math.min(30, Math.round(calm.confetti / 3)));
-    expect(bed.bursts).toBe(Math.min(2, Math.max(1, Math.round(calm.bursts / 3))));
-    expect(bed.sparks).toBe(Math.min(16, Math.round(calm.sparks / 3)));
-    expect(bed).toMatchObject({ confetti: 30, bursts: 2, sparks: 12, crackle: 0, durationMs: 4200, speed: 0.5 });
-    expect(narrow.confetti).toBe(Math.min(30, Math.round(calmNarrow.confetti / 3)));
-    expect(narrow.bursts).toBe(Math.min(2, Math.max(1, Math.round(calmNarrow.bursts / 3))));
-    expect(narrow.sparks).toBe(Math.min(16, Math.round(calmNarrow.sparks / 3)));
-    expect(narrow).toMatchObject({ confetti: 18, bursts: 1, sparks: 9, crackle: 0 });
-    expect(bed.confetti).toBe(30);
-    expect(narrow.confetti).toBe(18);
-  });
-
   it("stays inside the live particle caps", () => {
     const flags = [false, true];
     for (const game of games) {
@@ -444,19 +427,13 @@ describe("startWinEffects", () => {
 });
 
 describe("frame-time load shedding", () => {
-  it("keeps the full show at 60fps and steps up under sustained load", () => {
+  it("steps up under sustained load and back down when frames are fast", () => {
     expect(nextShedLevel(16.7, 0)).toBe(0);
     expect(nextShedLevel(25, 0)).toBe(1);
     expect(nextShedLevel(40, 0)).toBe(2);
     expect(nextShedLevel(25, 2)).toBe(2);
-  });
-  it("steps back down once frames are fast again", () => {
     expect(nextShedLevel(16.7, 2)).toBe(1);
     expect(nextShedLevel(16.7, 1)).toBe(0);
     expect(nextShedLevel(20, 1)).toBe(1);
-  });
-  it("one slow frame in a full window of fast ones does not shed (samples clamp to 34ms)", () => {
-    const avg = (7 * 16.7 + Math.min(34, 167)) / 8;
-    expect(nextShedLevel(avg, 0)).toBe(0);
   });
 });

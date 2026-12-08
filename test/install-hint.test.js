@@ -12,9 +12,10 @@ describe("shouldShowInstallHint", () => {
     expect(shouldShowInstallHint(null, { standalone: false, totalWins: 0 })).toBe(false);
   });
 
-  it("stays hidden after dismiss or install", () => {
+  it("stays hidden after dismiss, install, or once shown", () => {
     expect(shouldShowInstallHint({ installHint: "dismissed" }, { standalone: false, totalWins: 1 })).toBe(false);
     expect(shouldShowInstallHint({ installHint: "installed" }, { standalone: false, totalWins: 4 })).toBe(false);
+    expect(shouldShowInstallHint({ installHint: "shown" }, { standalone: false, totalWins: 3 })).toBe(false);
   });
 
   it("stays hidden when the app is already standalone", () => {

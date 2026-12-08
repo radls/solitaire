@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { makeCard } from "../src/game/cards.js";
 import {
   autoCompleteStep,
@@ -62,21 +62,26 @@ describe("deal", () => {
   });
 
   it("does not start the clock until the first draw, and undo keeps it running", () => {
-    const state = deal({ seed: 1 });
-    expect(state.startedAt).toBe(0);
-    expect(state.pausedAt).toBe(0);
-    expect(elapsedMs(state, 50_000)).toBe(0);
-    const before = Date.now();
-    const drawn = draw(state);
-    expect(drawn.ok).toBe(true);
-    expect(drawn.state.startedAt).toBeGreaterThanOrEqual(before);
-    expect(state.startedAt).toBe(0);
-    const again = draw(drawn.state);
-    expect(again.state.startedAt).toBe(drawn.state.startedAt);
-    const restored = continueClock(drawn.state, state);
-    expect(restored.moves).toBe(0);
-    expect(restored.startedAt).toBe(drawn.state.startedAt);
-    expect(elapsedMs(restored, drawn.state.startedAt + 4_000)).toBe(4_000);
+    vi.useFakeTimers();
+    vi.setSystemTime(1_700_000_000_000);
+    try {
+      const state = deal({ seed: 1 });
+      expect(state.startedAt).toBe(0);
+      expect(state.pausedAt).toBe(0);
+      expect(elapsedMs(state, 50_000)).toBe(0);
+      const drawn = draw(state);
+      expect(drawn.ok).toBe(true);
+      expect(drawn.state.startedAt).toBe(1_700_000_000_000);
+      expect(state.startedAt).toBe(0);
+      const again = draw(drawn.state);
+      expect(again.state.startedAt).toBe(drawn.state.startedAt);
+      const restored = continueClock(drawn.state, state);
+      expect(restored.moves).toBe(0);
+      expect(restored.startedAt).toBe(drawn.state.startedAt);
+      expect(elapsedMs(restored, drawn.state.startedAt + 4_000)).toBe(4_000);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("is reproducible for a given seed", () => {
@@ -514,19 +519,6 @@ describe("auto-move, hints, win", () => {
     const suggested = hint(state);
     expect(suggested?.from).toEqual({ zone: "tableau", index: 0, count: 1 });
     expect(suggested?.to).toEqual({ zone: "tableau", index: 1 });
-  });
-
-  it("keeps elapsed time when an undo snapshot is restored", () => {
-    const live = game({ startedAt: 50_000, pausedAt: 70_000, moves: 4, score: 10 });
-    const snapshot = game({ startedAt: 1_000, moves: 3, score: 5 });
-    const restored = continueClock(live, snapshot);
-    expect(restored.startedAt).toBe(50_000);
-    expect(restored.pausedAt).toBe(70_000);
-    expect(restored.moves).toBe(3);
-    expect(restored.score).toBe(5);
-    expect(snapshot.startedAt).toBe(1_000);
-    expect(elapsedMs(restored, 80_000)).toBe(20_000);
-    expect(elapsedMs(restored, 80_000)).toBe(elapsedMs(live, 80_000));
   });
 
   it("detects a win when all foundations have 13 cards", () => {

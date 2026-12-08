@@ -21,13 +21,6 @@ describe("share card", () => {
   });
 });
 
-describe("install hint once", () => {
-  it("never shows again once shown", () => {
-    expect(shouldShowInstallHint({ installHint: "shown" }, { totalWins: 3 })).toBe(false);
-    expect(shouldShowInstallHint({}, { totalWins: 1 })).toBe(true);
-  });
-});
-
 describe("installHint pref survives a reload", () => {
   it("loadPrefs keeps 'shown'", async () => {
     const store = {};

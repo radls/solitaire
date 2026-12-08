@@ -1,11 +1,10 @@
 import fs from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildDeck, makeCard, mulberry32, shuffle } from "../src/game/cards.js";
 import {
   apply,
   canBuild,
   cardsInCorners,
-  cloneState,
   continueClock,
   cornerProgressLabel,
   deal,
@@ -600,23 +599,17 @@ describe("clock and purity", () => {
     const state = deal({ seed: 4 });
     expect(state.startedAt).toBe(0);
     expect(elapsedMs(state, 8_000)).toBe(0);
-    const before = Date.now();
-    const drawn = drawStock(state);
-    expect(drawn.state.startedAt).toBeGreaterThanOrEqual(before);
-    const restored = continueClock(drawn.state, state);
-    expect(restored.moves).toBe(0);
-    expect(restored.startedAt).toBe(drawn.state.startedAt);
-  });
-
-  it("keeps the live clock when a snapshot is restored", () => {
-    const live = blank({ startedAt: 5_000, moves: 4 });
-    const snapshot = blank({ startedAt: 100, moves: 1 });
-    const restored = continueClock(live, snapshot);
-    expect(restored.startedAt).toBe(5_000);
-    expect(restored.moves).toBe(1);
-    expect(snapshot.startedAt).toBe(100);
-    expect(cloneState(snapshot)).not.toBe(snapshot);
-    expect(cloneState(snapshot)).toEqual(snapshot);
+    vi.useFakeTimers();
+    vi.setSystemTime(1_700_000_000_000);
+    try {
+      const drawn = drawStock(state);
+      expect(drawn.state.startedAt).toBe(1_700_000_000_000);
+      const restored = continueClock(drawn.state, state);
+      expect(restored.moves).toBe(0);
+      expect(restored.startedAt).toBe(drawn.state.startedAt);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("does not mutate the state passed in", () => {

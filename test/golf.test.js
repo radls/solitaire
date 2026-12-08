@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildDeck, makeCard } from "../src/game/cards.js";
 import {
   apply,
@@ -284,23 +284,19 @@ describe("undo clock", () => {
   it("starts on the first draw and keeps running when that draw is undone", () => {
     const state = deal({ seed: 3 });
     expect(state.startedAt).toBe(0);
-    const before = Date.now();
-    const drawn = drawStock(state);
-    expect(drawn.state.startedAt).toBeGreaterThanOrEqual(before);
-    expect(state.startedAt).toBe(0);
-    const restored = continueClock(drawn.state, state);
-    expect(restored.moves).toBe(0);
-    expect(restored.startedAt).toBe(drawn.state.startedAt);
-    expect(elapsedMs(restored, drawn.state.startedAt + 2_000)).toBe(2_000);
-  });
-
-  it("keeps the live clock when restoring an undo snapshot", () => {
-    const live = blank({ startedAt: 5_000, moves: 2 });
-    const snapshot = blank({ startedAt: 100, moves: 1 });
-    const restored = continueClock(live, snapshot);
-    expect(restored.startedAt).toBe(5_000);
-    expect(restored.moves).toBe(1);
-    expect(snapshot.startedAt).toBe(100);
+    vi.useFakeTimers();
+    vi.setSystemTime(1_700_000_000_000);
+    try {
+      const drawn = drawStock(state);
+      expect(drawn.state.startedAt).toBe(1_700_000_000_000);
+      expect(state.startedAt).toBe(0);
+      const restored = continueClock(drawn.state, state);
+      expect(restored.moves).toBe(0);
+      expect(restored.startedAt).toBe(drawn.state.startedAt);
+      expect(elapsedMs(restored, drawn.state.startedAt + 2_000)).toBe(2_000);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

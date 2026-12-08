@@ -7,8 +7,6 @@ describe("cssTimeMs", () => {
     expect(cssTimeMs(" 0.44s", 700)).toBe(440);
     expect(cssTimeMs("680ms", 700)).toBe(680);
     expect(cssTimeMs("250", 700)).toBe(250);
-  });
-  it("ignores unit case", () => {
     expect(cssTimeMs("0.5S", 700)).toBe(500);
     expect(cssTimeMs("120MS", 700)).toBe(120);
   });

@@ -1,6 +1,6 @@
-// X Money tip option beside Bitcoin. v1.5.4.
+// X Money tip option beside Bitcoin, and the win-screen "Donate with X Money" link. v1.5.6.
 // GITHUB_PAGES=true npm run build, then the preview on :4173 serves dist/.
-//   SHOTS=/workspace/qa/solitaire-v154-evidence/r2 BASE=http://127.0.0.1:4173/solitaire/ node e2e/tip-xmoney-verify.mjs
+//   SHOTS=/workspace/qa/solitaire-v156-evidence BASE=http://127.0.0.1:4173/solitaire/ node e2e/tip-xmoney-verify.mjs
 import { mkdirSync } from "node:fs";
 import { chromium, webkit, devices } from "playwright-core";
 

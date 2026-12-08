@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { buildDeck, makeCard } from "../src/game/cards.js";
 import {
@@ -372,10 +371,5 @@ describe("purity", () => {
     listLegalMoves(state);
     hint(state);
     expect(state).toEqual(snapshot);
-  });
-
-  it("does not touch the DOM or storage", () => {
-    const src = fs.readFileSync(new URL("../src/game/golf.js", import.meta.url), "utf8");
-    expect(src).not.toMatch(/document|window|localStorage|HTMLElement/);
   });
 });

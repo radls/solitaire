@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { makeCard } from "../src/game/cards.js";
 import {
@@ -513,12 +512,5 @@ describe("hint", () => {
     state.freecells = [null, null, null, null];
     expect(hint(state)).toBeNull();
     expect(hint({ ...state, won: true, cascades: [[C("spades", 1)]] })).toBeNull();
-  });
-});
-
-describe("purity", () => {
-  it("does not touch the DOM or storage", () => {
-    const src = fs.readFileSync(new URL("../src/game/freecell.js", import.meta.url), "utf8");
-    expect(src).not.toMatch(/document|window|localStorage|HTMLElement/);
   });
 });

@@ -29,7 +29,7 @@ import {
 
 const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/styles.css"), "utf8");
 
-/** WCAG 2 relative luminance. */
+// WCAG 2 relative luminance.
 export function relativeLuminance(hex) {
   const h = String(hex).trim().replace(/^#/, "");
   if (!/^[0-9a-fA-F]{6}$/.test(h)) throw new Error(`expected #rrggbb, got ${hex}`);
@@ -67,8 +67,7 @@ function cssVar(body, name) {
   return match?.[1].trim() ?? null;
 }
 
-// Shipped v1.2.0 classic felt vs ivory is just under 7:1. Phase 1 must not
-// change the color; new themes and the Bedtime variant still need 7:1.
+// Shipped classic felt versus ivory is 6.74:1, under the 7:1 floor used everywhere else.
 const CLASSIC_FELT_IVORY_FLOOR = 6.74;
 
 describe("table theme registry", () => {
@@ -126,8 +125,6 @@ describe("table theme contrast", () => {
 });
 
 describe("table background layers", () => {
-  // Every opaque colour painted in a new table's --table-bg must stay dark enough
-  // that the ivory cards read at least 7:1 against it (classic felt keeps its floor).
   it("keeps the brightest opaque --table-bg colour at 7:1 vs ivory", () => {
     for (const theme of TABLE_THEMES) {
       if (theme.id === "classic-felt") continue;
@@ -169,7 +166,6 @@ describe("table theme CSS", () => {
     expect(css).toMatch(/#app\s*\{[^}]*background:\s*var\(--table-bg\)/s);
   });
 });
-
 
 function memoryStore(init = {}) {
   const store = { ...init };

@@ -1,11 +1,5 @@
 import { load, loadFreeCell, loadGolf, loadKings, loadPrefs, savePrefs } from "./storage.js";
 
-/**
- * Whether the home-screen hint may appear.
- * Pure: no storage, no display mode, no DOM.
- * Show after at least one win (Golf counts a cleared round), and never again
- * once the player dismisses it or installs, and never in a standalone window.
- */
 export function shouldShowInstallHint(prefs, { standalone, totalWins } = {}) {
   if (standalone) return false;
   const hint = prefs && typeof prefs === "object" ? prefs.installHint : null;
@@ -49,11 +43,6 @@ function refit() {
 const INSTALL_IOS_COPY = "Tap Share, then Add to Home Screen.";
 const INSTALL_OTHER_COPY = "Use your browser menu to add Solitaire to your home screen, or bookmark this page.";
 
-/**
- * Fallback line when `beforeinstallprompt` was not captured.
- * An install event shows the Install button instead, so this is empty.
- * `ios` is iOS Safari; every other browser gets the neutral line.
- */
 export function installFallbackCopy({ ios = false, hasInstallEvent = false } = {}) {
   if (hasInstallEvent) return "";
   return ios ? INSTALL_IOS_COPY : INSTALL_OTHER_COPY;
@@ -129,20 +118,16 @@ export function bootInstallHint() {
   });
 }
 
-/** After a win screen closes. Reads stored wins; Golf's cleared rounds count. */
 export function offerInstallHint() {
   if (typeof document === "undefined") return;
   const el = hintEl();
   if (!el) return;
   const prefs = loadPrefs();
   if (!shouldShowInstallHint(prefs, { standalone: isStandaloneDisplay(), totalWins: recordedWins() })) return;
-  // A real install prompt (beforeinstallprompt), or iOS Safari's Share-menu text.
-  // Other browsers without the event get nothing.
   if (!deferredPrompt && !isIosSafari()) return;
   syncInstallActions();
   if (!el.hidden) return;
   el.hidden = false;
-  // Once: a shown prompt is remembered even if the player never taps it.
   savePrefs({ installHint: "shown" });
   refit();
 }

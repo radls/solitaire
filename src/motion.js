@@ -37,10 +37,6 @@ export function isBedtimeTheme() {
   }
 }
 
-/** What card motion is allowed.
- * Bedtime keeps a dim, slow sheen and the pickup lift, but drops velocity
- * wobble and any settle overshoot. Reduced motion turns everything off.
- */
 export function motionPolicy({ reduce = false, bedtime = false } = {}) {
   return {
     reduce: !!reduce,
@@ -65,8 +61,7 @@ const REJECT_MS = 420;
 
 function paintShake(from, root) {
   if (typeof document === "undefined") return;
-  // Reduced motion gets a still red outline instead of the shake, so a
-  // rejected move is never silent.
+// Reduced motion uses a still outline so a rejected move is not silent.
   const cls = prefersReducedMotion() ? "reject-flash" : "shake";
   const scope = root || document.getElementById("table") || document;
   let nodes = cardsForMove(scope, from);
@@ -83,11 +78,7 @@ function paintShake(from, root) {
   }
 }
 
-/**
- * Brief shake on the cards (or slot) from a rejected move.
- * Painted on a microtask so a same-turn re-render cannot drop the class.
- * Reduced motion gets a still outline flash instead. The CSS animation is 380ms.
- */
+// Painted on a microtask so a same-turn re-render cannot drop the class.
 export function shakeMoved(from, root) {
   if (typeof document === "undefined") return;
   const snapshot = snapshotFrom(from);
@@ -101,7 +92,6 @@ const TILT_GAIN = 12;
 const TILT_EASE = 0.32;
 const VEL_SMOOTH = 0.42;
 
-/** Ease pointer velocity into a clamped angle, in degrees. */
 export function stepTilt(prev, vx, maxDeg) {
   const max = Math.abs(Number(maxDeg) || 0);
   const target = Math.max(-max, Math.min(max, (Number(vx) || 0) * TILT_GAIN));
@@ -110,7 +100,6 @@ export function stepTilt(prev, vx, maxDeg) {
   return Math.abs(next) < 0.04 ? 0 : next;
 }
 
-/** Low-pass a velocity sample so a stop eases out instead of snapping flat. */
 export function smoothAxis(prev, next, ease = VEL_SMOOTH) {
   const v = (Number(prev) || 0) + ((Number(next) || 0) - (Number(prev) || 0)) * ease;
   return Math.abs(v) < 0.0005 ? 0 : v;
@@ -133,7 +122,6 @@ function writeDragPose(ghost, tilt, bend) {
   ghost.dataset.tilt = tilt.toFixed(2);
 }
 
-/** Write drag pose on the ghost from pointer x (and optional y). Returns degrees of rotateZ. */
 export function paintDragTilt(ghost, drag, x, now = typeof performance !== "undefined" ? performance.now() : 0, y) {
   if (!ghost || !drag) return 0;
   if (!currentMotionPolicy().dragWobble) {

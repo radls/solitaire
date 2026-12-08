@@ -1,14 +1,7 @@
-/** Table surface themes. Phase 2 ships classic-felt plus six more. */
 
 export const TABLE_STORAGE_KEY = "grok-solitaire:table";
 export const DEFAULT_TABLE_ID = "classic-felt";
 
-/**
- * Surface tokens for each color scheme.
- * Ivory is not a table token (card faces stay the same in every theme); it is
- * recorded so contrast can be checked against the surface the cards sit on.
- * themeColor is the browser chrome meta color for that scheme.
- */
 export const TABLE_THEMES = [
   {
     id: "classic-felt",
@@ -188,7 +181,6 @@ export const TABLE_NOTE_KEY = "grok-solitaire:table-note";
 export const TABLE_NOTE_PENDING = "pending";
 export const TABLE_NOTE_DISMISSED = "dismissed";
 
-/** Prefs or a saved game means this is a returning player, not a first visit. */
 export const TABLE_PRIOR_KEYS = [
   "grok-solitaire:prefs",
   "grok-solitaire-v1",
@@ -212,7 +204,6 @@ export function hasPriorPlayerData(storage) {
   });
 }
 
-/** `random`, a theme id, or null when the key has never been written. */
 export function readTablePreference(storage) {
   if (!storage?.getItem) return null;
   try {
@@ -232,7 +223,6 @@ export function writeTablePreference(value, storage) {
   try {
     storage.setItem(TABLE_STORAGE_KEY, next);
   } catch {
-    /* quota / private mode */
   }
   return next;
 }
@@ -242,7 +232,6 @@ function writeLastTable(id, storage) {
   try {
     storage.setItem(TABLE_LAST_KEY, id);
   } catch {
-    /* quota / private mode */
   }
 }
 
@@ -259,14 +248,9 @@ export function dismissTableNote(storage) {
   try {
     storage.setItem(TABLE_NOTE_KEY, TABLE_NOTE_DISMISSED);
   } catch {
-    /* quota / private mode */
   }
 }
 
-/**
- * First visit after this feature: existing players are pinned to classic-felt
- * and shown the opt-in note. New players default to Random.
- */
 export function ensureTablePreference(storage) {
   const existing = readTablePreference(storage);
   if (existing) return existing;
@@ -276,7 +260,6 @@ export function ensureTablePreference(storage) {
         storage.setItem(TABLE_NOTE_KEY, TABLE_NOTE_PENDING);
       }
     } catch {
-      /* quota / private mode */
     }
     return writeTablePreference(DEFAULT_TABLE_ID, storage);
   }
@@ -299,9 +282,6 @@ function pickRandomTable(storage, rng) {
   return choices[i];
 }
 
-/**
- * One theme per page load. Random never repeats the last id. A pin always wins.
- */
 export function pickSessionTable({ storage = globalThis.localStorage, rng = Math.random, painted } = {}) {
   if (!storage) return isTableId(painted) ? painted : DEFAULT_TABLE_ID;
   const pref = ensureTablePreference(storage);

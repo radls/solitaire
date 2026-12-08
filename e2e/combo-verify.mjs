@@ -1,9 +1,4 @@
-// Combo shake and words. v1.5.5.
-// Seeds a saved board, then drives the real Finish button or a real card move.
-//   GITHUB_PAGES=true npm run build
-//   GITHUB_PAGES=true npx vite preview --host 127.0.0.1 --port 4173 --strictPort
-//   SHOTS=/workspace/qa/solitaire-v155-evidence BASE=http://127.0.0.1:4173/solitaire/ node e2e/combo-verify.mjs
-// SIM_ONLY=1 prints the chain counts and exits before the browser.
+// SHOTS=/workspace/qa/solitaire-v155-evidence BASE=http://127.0.0.1:4173/solitaire/ node e2e/combo-verify.mjs
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, webkit, devices } from "playwright-core";
@@ -265,7 +260,7 @@ function bagFor(game, state, theme) {
 function ignoreConsole(text, url) {
   const blob = `${text} ${url}`;
   if (/favicon/i.test(blob)) return true;
-  // This sandbox's WebKit has no TLS. The font preconnect is existing markup.
+  // This sandbox's WebKit has no TLS, so ignore the font preconnect error.
   if (/TLS support is not available/i.test(blob)) return true;
   if (/fonts\.gstatic|fonts\.googleapis/i.test(blob)) return true;
   return false;

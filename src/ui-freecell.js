@@ -140,7 +140,6 @@ export function mount(options = {}) {
 
   const params = new URLSearchParams(location.search);
   const rawDeal = Number(params.get("deal"));
-  // Shared links open the same Microsoft deal: ?game=freecell&deal=N.
   const urlDeal = params.get("game") === "freecell" && Number.isInteger(rawDeal) && rawDeal >= 1 && rawDeal <= 32000 ? rawDeal : null;
   const badDeal = params.get("game") === "freecell" && params.has("deal") && urlDeal == null;
   const today = todayKey();
@@ -167,7 +166,6 @@ export function mount(options = {}) {
   if (wantPick) {
     const casual = slots0.casual?.state && !doneFree(slots0.casual.state) ? slots0.casual : null;
     const plan = pickOpenPlan(casual?.state ?? null, today, openRules);
-    // Resume only today's unfinished pick. Another in-progress save confirms first.
     if ((plan === "resume" || plan === "confirm") && casual) {
       adopt(casual);
       bootPickConfirm = plan === "confirm";
@@ -393,7 +391,6 @@ export function mount(options = {}) {
     const width = board.clientWidth;
     if (!width) return;
     const phone = window.innerWidth <= 600;
-    // Phones: tighter gaps so the eight columns get wider cards, and a taller card face.
     const gapPx = phone ? PHONE_GAP : GAP;
     const ratio = phone ? PHONE_RATIO : 1.42;
     let cardW = Math.max(30, Math.min(110, Math.floor((width - gapPx * 7) / 8)));
@@ -421,7 +418,6 @@ export function mount(options = {}) {
       const availH = contentSpace - cardH;
       if (steps > 0) {
         if (isPhonePortrait()) {
-          // FreeCell is face-up: let the overlap open up to 60% of a card so ranks and pips read clearly.
           const fill = Math.floor((availH - cardH) / steps);
           peek = fill >= peek ? Math.min(fill, Math.round(cardH * 0.6)) : fanPeek(peek, cardH, availH, steps);
         }
@@ -629,7 +625,6 @@ export function mount(options = {}) {
     return session.state.moves > 0 && !session.state.won && !isWon(session.state);
   }
 
-  // dealNumber is set when the player asked for a specific deal (Help → Deal form); otherwise a random deal.
   function confirmNewDeal(dealNumber, extra = {}) {
     interruptMotion();
     if (!acceptLive()) return;
@@ -1286,8 +1281,6 @@ export function mount(options = {}) {
     }
     if (session.state) persist();
   });
-  // Save the frozen elapsed time when the page goes away (reload, close, app switch).
-  // A newer save from another instance is adopted instead of overwritten.
   listen(window, "pagehide", () => {
     if (session.state || sync.isStale()) persist();
   });

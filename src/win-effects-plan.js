@@ -1,28 +1,3 @@
-/**
- * Win-effect plan. Pure: no DOM.
- * | win                          | kind      |
- * | reduce (any)                 | glow      |
- * | Grok's pick (any)            | both      |
- * | daily Klondike draw 3        | both      |
- * | daily (other / draw 1)       | fireworks |
- * | Klondike draw 3              | both      |
- * | Klondike draw 1              | confetti  |
- * | FreeCell                     | fireworks |
- * | Golf / King's Corners        | confetti  |
- * Pick beats daily. Reduce beats everything.
- * A daily deal is never a quieter kind than that same casual game.
- * Classic show: confetti 160 (narrow 80), bursts 12 (8), sparks 40 (28), crackle 12 (6), 6400ms, speed 1, bright.
- * Live particles are capped at 900 desktop and 450 narrow.
- * Bedtime is exactly one third of the calm baseline, then capped:
- *   confetti = min(30, round(calmConfetti / 3))
- *   bursts   = min(2, max(1, round(calmBursts / 3)))
- *   sparks   = min(16, round(calmSparks / 3))
- *   crackle  = 0
- * Calm baseline: confetti 90 (narrow 55), bursts 5 (4), sparks 36 (26).
- * That is confetti 30 (18), bursts 2 (1), sparks 12 (9), 4200ms, speed 0.5,
- * dim gold/amber/rose (L<=55%, a<=0.6).
- * Reduce zeroes confetti, bursts, sparks, crackle, and duration.
- */
 const CLASSIC = ["#ff4d6d", "#ffd166", "#2ec27e", "#4cc9f0", "#f72585", "#ffe566", "#b388ff"];
 const BEDTIME = [
   "hsla(42, 28%, 50%, 0.55)",
@@ -45,7 +20,6 @@ const SHOW = {
   speed: 1,
 };
 
-/** Calm baseline. Bedtime divides these by 3, then applies the caps below. */
 const CALM = {
   confetti: 90,
   confettiNarrow: 55,

@@ -16,7 +16,6 @@ function tone(freq, duration, { type = "sine", gain = 0.02, slide = 0 } = {}) {
   const g = ac.createGain();
   const wave = type === "triangle" ? "triangle" : "sine";
   const bedtime = typeof document !== "undefined" && document.documentElement.dataset.theme !== "classic";
-  // Bedtime mode keeps the optional sound soft: half volume.
   const level = Math.min(0.025, gain) * (bedtime ? 0.5 : 1);
   osc.type = wave;
   osc.frequency.setValueAtTime(freq, ac.currentTime);

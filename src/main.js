@@ -66,9 +66,7 @@ document.getElementById("btn-theme")?.addEventListener("click", () => {
   syncPickerBedtimeNote(document, next);
 });
 
-// On touch screens the click that follows the move's pointerup lands on the
-// just-opened overlay backdrop and would dismiss the end-of-game panel at once.
-// Ignore backdrop clicks for a moment after the overlay opens.
+// The click after pointerup hits the new overlay backdrop and would dismiss it.
 (() => {
   const overlay = document.getElementById("overlay");
   if (!overlay) return;
@@ -289,7 +287,6 @@ function applyPickerStep(step) {
   else delete document.body.dataset.pickerCompact;
 }
 
-/** The page scrolls on the body (overflow-x: hidden computes overflow-y to auto). */
 function pickerOverflows() {
   const root = document.documentElement;
   const body = document.body;
@@ -297,7 +294,6 @@ function pickerOverflows() {
   return body.scrollHeight > body.clientHeight + 1;
 }
 
-/** Tomorrow's deal is an extra row. Shrink the picker until that row fits the window. */
 function fitPicker() {
   if (document.body.dataset.game !== "picker") return;
   if (!pickerOverflows()) return;
@@ -329,7 +325,6 @@ function openPickerTip() {
   try {
     modal?.querySelector("[data-act='close']")?.focus?.({ preventScroll: true });
   } catch {
-    /* Focusing Close is a convenience. The modal is already open. */
   }
 }
 

@@ -1,10 +1,5 @@
 import { minimumScore } from "./game/golf.js";
 
-/**
- * A stored record, or null when it is missing.
- * Moves and time at or below 0 are missing. Golf scores may be negative or zero,
- * but not below the opening-stock minimum.
- */
 function storedNumber(value, { allowNegative = false, minimum = null } = {}) {
   if (value == null || value === "") return null;
   const n = Number(value);
@@ -14,7 +9,6 @@ function storedNumber(value, { allowNegative = false, minimum = null } = {}) {
   return n;
 }
 
-/** Lower is better. A missing previous record counts as a first best. */
 export function judgeBest(previous, value, { allowNegative = false, minimum = null } = {}) {
   const n = storedNumber(value, { allowNegative, minimum });
   const prev = storedNumber(previous, { allowNegative, minimum });
@@ -23,7 +17,6 @@ export function judgeBest(previous, value, { allowNegative = false, minimum = nu
   return { value: prev, improved: false };
 }
 
-/** Non-numeric or negative streaks are 0 so the next win is 1, not a count-up from a corrupt value. */
 export function coerceStreak(value) {
   const n = Number(value);
   if (!Number.isFinite(n) || n < 0) return 0;
@@ -36,10 +29,6 @@ export function bumpWinStreak(stats) {
   return { streak, bestStreak };
 }
 
-/**
- * Copy best fields onto a stats object.
- * Time alone reads "New best time". Moves, Golf score, or more than one read "New best".
- */
 export function notePersonalBest(stats, { timeMs, moves, score } = {}) {
   const next = { ...(stats || {}) };
   const kinds = [];
@@ -64,10 +53,6 @@ export function notePersonalBest(stats, { timeMs, moves, score } = {}) {
   return { stats: next, note };
 }
 
-/**
- * Golf personal best. A failed daily must not read as a win, so it does not
- * move `bestScore` or produce "New best". Clears and casual rounds still judge.
- */
 export function noteGolfRoundBest(stats, { score, cleared, daily } = {}) {
   if (!cleared && daily) return { stats: { ...(stats || {}) }, note: "" };
   return notePersonalBest(stats, { score });

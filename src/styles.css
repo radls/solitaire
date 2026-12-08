@@ -91,7 +91,8 @@ html[data-theme="night"] {
     0 1px 0 var(--card-sheen) inset,
     0 1px 0 rgba(0, 0, 0, 0.16),
     0 4px 7px rgba(0, 0, 0, 0.16);
-  /* Calmer by pace, not by distance: every slide starts at the card's real spot. */
+
+  /* Bedtime slows the slide by duration; every slide still starts at the card's real spot. */
   --slide-ms: 250ms;
   --slide-fast-ms: 160ms;
   --slide-gentle: 1;
@@ -186,7 +187,6 @@ html[data-table="classic-felt"][data-theme="night"] {
   --table-bg: var(--felt);
 }
 
-/* Shared derived chrome for tables other than classic-felt (which keeps shipped literals). */
 html[data-table]:not([data-table="classic-felt"]) {
   --gold-soft: rgba(var(--gold-rgb), 0.18);
   --outline: rgba(var(--gold-rgb), 0.7);
@@ -486,7 +486,6 @@ html[data-table="midnight-casino"][data-theme="night"] {
   --table-bg: radial-gradient(circle at 50% 40%, #1a060a, #100406 76%);
 }
 
-/* Lattice keeps the theme back above. The other five are local gradients only. */
 html[data-card-back="diamond"] {
   --back-image:
     linear-gradient(45deg, transparent 46%, rgba(var(--gold-rgb), 0.55) 50%, transparent 54%),
@@ -870,10 +869,7 @@ html[data-theme="night"] .pile {
   --pile-amt: 0.62;
 }
 
-/* Skew lives on the rotator, not on .card. A transform on the card box
-   flattens preserve-3d, and the slide tests require .card transform to stay
-   none. Skip while flipping, lifted, or settling so those transforms win.
-   Values are unitless so narrow screens and bedtime can scale them down. */
+/* Skew stays on the rotator: a transform on .card flattens preserve-3d. */
 .pile .card:not(.is-turning):not(.selected):not(.is-settling) .card-rotator {
   transform: translate3d(
       calc(var(--pile-dx, 0) * var(--pile-amt, 1) * 1px),
@@ -900,8 +896,8 @@ html[data-theme="night"] .pile {
   border-radius: var(--radius);
   position: relative;
   touch-action: none;
-  /* Perspective lives here because .card is not transformed. A transform on this
-     element would flatten the flip, and isolation would do the same in WebKit. */
+
+  /* Perspective stays on .card because a transform here flattens the flip, and isolation does the same in WebKit. */
   perspective: var(--card-perspective, 900px);
   -webkit-perspective: var(--card-perspective, 900px);
   box-shadow:
@@ -969,8 +965,6 @@ html[data-theme="night"] .pile {
   transform: translate3d(-20%, 0, 0);
 }
 
-/* Only backs you can see shimmer. The hidden back face of a face-up card stays
-   still, and the shimmer pauses while the tab is hidden. */
 .card.face-down::before {
   animation: back-shimmer var(--sheen-ms, 8s) ease-in-out infinite;
 }
@@ -1014,9 +1008,7 @@ html[data-theme="night"] .card-face.back::before {
   border-radius: var(--radius);
 }
 
-/* One preserve-3d element, and it is the direct child of the perspective card.
-   An extra wrapper, border-radius, or opacity on that element makes WebKit
-   paint the back face flat for the whole turn. */
+/* One preserve-3d child of the perspective card. An extra wrapper, radius, or opacity makes WebKit paint the back face flat. */
 .card-rotator {
   transform: rotateY(0deg);
   transform-style: preserve-3d;
@@ -1062,9 +1054,7 @@ html[data-theme="night"] .card-face.back::before {
   animation: card-flip var(--card-flip-ms, 440ms) ease;
 }
 
-/* WebKit paints the back face for the whole rotateY unless the faces swap
-   visibility at the same moment the turn crosses 90deg. ease reaches that
-   angle at 29.3% of the duration. */
+/* WebKit paints the back face for the whole rotateY unless the faces swap at 90deg, which this ease hits at 29.3%. */
 .card.is-turning .card-face.front {
   animation: card-flip-front var(--card-flip-ms, 440ms) linear both;
 }
@@ -1073,8 +1063,7 @@ html[data-theme="night"] .card-face.back::before {
   animation: card-flip-back var(--card-flip-ms, 440ms) linear both;
 }
 
-/* The rotating faces paint the card. The outer box stays transparent so the
-   full rectangle does not show as a blank ivory slab at the edge-on frame. */
+/* Faces paint the card. A transparent outer box avoids a blank slab at the edge-on frame. */
 .card.is-turning,
 .pile .card.is-turning:not(:last-child) {
   background: transparent;
@@ -1133,7 +1122,7 @@ html[data-theme="night"] #drag-layer .ghost .card .card-lift::after {
   opacity: 0.28;
 }
 
-/* Slide wrapper sits outside the perspective card so a translate cannot flatten the flip. */
+/* The slide wrapper sits outside the perspective card so a translate cannot flatten the flip. */
 .card-slide {
   transform-origin: 0 0;
   pointer-events: none;
@@ -1299,8 +1288,6 @@ html[data-theme="night"] #meter-time-wrap {
   display: none;
 }
 
-/* Full win show only: a lighter backdrop so fireworks around the dialog stay vivid.
-   The canvas paints in front of the card (z-index 60) with pointer-events: none so the buttons still work. */
 html[data-win-fx="show"] #overlay:has(.modal.win) {
   background: rgba(0, 0, 0, 0.3);
 }
@@ -1338,7 +1325,6 @@ html[data-theme="night"] .modal.win.win-glow {
   color: var(--text);
 }
 
-/* Tall modals (e.g. King's Corners Help on a short desktop window) scroll inside instead of running off screen. */
 #overlay > .modal {
   max-height: calc(100vh - 2.5rem);
   max-height: calc(100dvh - 2.5rem);
@@ -1448,7 +1434,6 @@ html[data-theme="night"] .modal.win.win-glow {
   }
 }
 
-/* Bedtime settle: the same start pose, then a plain ease to rest. No bounce. */
 @keyframes card-settle-plain {
   0% {
     transform: translateY(var(--card-lift-y)) rotateX(calc(var(--card-curl-rx) + var(--card-drag-rx, 0deg))) rotateY(var(--card-drag-ry, 0deg)) skewX(var(--card-curl-skew)) scale(var(--card-lift-scale)) rotateZ(var(--card-tilt, 0deg));
@@ -2290,7 +2275,6 @@ body[data-game="kings"] #drag-layer .ghost .card:first-child {
   }
 }
 
-/* Seed + Replay sit at the top of Help so they stay reachable on short phone screens. */
 .modal-actions.help-deal {
   justify-content: space-between;
   align-items: center;
@@ -2615,7 +2599,6 @@ body[data-game="kings"] #drag-layer .ghost .card:first-child {
   place-items: safe center;
 }
 
-/* Phone thumb bar. Hidden on the picker and on any layout wider than a phone. */
 :root {
   --thumb-pad-y: 0.4rem;
   --thumb-btn: 44px;
@@ -2828,7 +2811,7 @@ body[data-game="kings"] #drag-layer .ghost .card:first-child {
   text-decoration: none;
 }
 
-/* Below ~420px the X Money card would be too narrow and split words. Stack it under Bitcoin at full width. */
+/* Below 420px the X Money card splits words, so it stacks under Bitcoin. */
 @media (max-width: 420px) {
   .tip-options {
     flex-flow: column nowrap;
@@ -2984,7 +2967,6 @@ body[data-game="kings"] #drag-layer .ghost .card:first-child {
   display: none;
 }
 
-/* Batch 5 */
 .picker-promise,
 .picker-bedtime {
   grid-column: 1 / -1;
@@ -3118,7 +3100,6 @@ body[data-game="kings"] #drag-layer .ghost .card:first-child {
   text-align: center;
   user-select: text;
 }
-
 
 .table-pref,
 .table-themes-note {
@@ -3592,7 +3573,6 @@ body[data-game="history"] .table {
   }
 }
 
-/* Auto-clear combo. The word never takes taps. The shake is capped in combo-plan.js. */
 .combo-word {
   position: fixed;
   z-index: 70;
@@ -3654,7 +3634,7 @@ body[data-game="history"] .table {
 }
 
 @media (max-width: 640px) {
-  /* Sit on the felt, above the thumb bar. The win dialog is top-aligned, so this stays off its buttons. */
+
   .combo-word {
     top: auto;
     bottom: calc(var(--thumb-h, 4.6rem) + 2.8rem);

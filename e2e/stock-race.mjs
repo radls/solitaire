@@ -1,4 +1,4 @@
-// Tap the stock while a slide is in flight (deal slide right after load, then a previous draw); expect the tap to draw.
+// GAME=kings N=20 node e2e/stock-race.mjs
 import { chromium } from "playwright-core";
 let b;
 try {
@@ -9,11 +9,11 @@ try {
     const page = await ctx.newPage();
     await page.goto(`http://127.0.0.1:4173/solitaire/?game=${G}`); await page.waitForTimeout(400);
     const stock = page.locator("[data-drop='stock']");
-    await stock.click(); await page.waitForTimeout(800);            // first draw, let it settle
+    await stock.click(); await page.waitForTimeout(800);
     const h0 = await page.evaluate(() => window.__solitaire.historyLength());
-    await stock.click(); await page.waitForTimeout(20 + (k % 5) * 20); // second draw starts a slide
+    await stock.click(); await page.waitForTimeout(20 + (k % 5) * 20);
     const sl = await page.evaluate(() => document.querySelectorAll(".card-slide").length);
-    await stock.click(); await page.waitForTimeout(900);            // tap during that slide
+    await stock.click(); await page.waitForTimeout(900);
     const h1 = await page.evaluate(() => window.__solitaire.historyLength());
     if (h1 !== h0 + 2) { bad++; console.log(k, { h0, h1, sl }); }
     await ctx.close();

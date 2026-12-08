@@ -64,7 +64,6 @@ export function cloneState(state) {
   return structuredClone(state);
 }
 
-/** Undo restores a snapshot but keeps the live clock so elapsed time does not jump. */
 export function continueClock(current, snapshot) {
   return transferClock(current, cloneState(snapshot));
 }
@@ -77,12 +76,10 @@ export function isWon(state) {
   return state.foundations.every((pile) => pile.length === 13);
 }
 
-/** Glanceable foundation progress, for example `7/13`. */
 export function foundationCountLabel(pile) {
   return `${pile?.length || 0}/13`;
 }
 
-/** Foundation piles that just reached a king. */
 export function completedFoundationIndexes(before, after) {
   const found = [];
   const next = after?.foundations || [];
@@ -315,7 +312,6 @@ export function listLegalMoves(state) {
   return moves;
 }
 
-/** True when a run already sits on a valid parent and would only hop to another. */
 function isBackAndForthRun(state, move) {
   if (move.from?.zone !== "cascade" || move.to?.zone !== "cascade") return false;
   const pile = state.cascades[move.from.index];
@@ -331,12 +327,6 @@ function isBackAndForthRun(state, move) {
   return oppositeColor(moving.suit, parent.suit) && moving.rank === parent.rank - 1;
 }
 
-/**
- * One legal move `{ from, to }`, or null.
- * Prefers (a) foundation, (b) cascade→cascade onto a non-empty pile,
- * (c) emptying a cascade or freeing a free-cell card onto a cascade,
- * (d) cascade→free cell, (e) a move onto an empty cascade.
- */
 export function hint(state) {
   if (!state || state.won) return null;
   const moves = listLegalMoves(state).filter((move) => !isBackAndForthRun(state, move));
@@ -391,7 +381,6 @@ function foundationCandidates(state, safeOnly) {
   return candidates;
 }
 
-/** Move exactly one exposed cascade or free-cell card onto its foundation. */
 export function foundationStep(state, options = {}) {
   if (!state) return { ok: false, reason: "missing state", state };
   const safeOnly = options.safeOnly === true;
@@ -404,7 +393,6 @@ export function foundationStep(state, options = {}) {
   return { ok: true, state: moved.state };
 }
 
-/** True when foundation moves alone, lowest rank first, put every card home. */
 export function isTriviallySolvable(state) {
   if (!state) return false;
   if (isWon(state)) return true;

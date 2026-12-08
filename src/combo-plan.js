@@ -1,22 +1,6 @@
-/**
- * Combo plan for an auto-clear chain. Pure: no DOM.
- *
- * A chain is cards that already moved to foundations in one existing auto step
- * (Klondike Finish, FreeCell auto-play). Below 3 is not a combo.
- * Golf and King's Corners have no foundations and no multi-card auto-clear.
- * This module does not invent a chain for them. A later job can pass a real
- * count into comboPlan. Board-clear is only for a chain that already won.
- *
- * Classic shake steps up with the tier and never passes the caps below.
- * Narrow (<500px) scales the shake down, then applies the narrow caps.
- * Bedtime is one third of that shake, same idea as the win-effect budget.
- * Reduced motion keeps the word and zeroes the shake.
- * A board clear uses a distinct word and a stronger shake, still inside the cap.
- */
 
 export const COMBO_MIN_COUNT = 3;
 
-/** Inclusive lower bound. The highest matching row wins. */
 export const TIERS = Object.freeze([
   Object.freeze({ id: "nice", min: 3, word: "Nice", amplitudePx: 2, durationMs: 260 }),
   Object.freeze({ id: "stacked", min: 4, word: "Stacked", amplitudePx: 3, durationMs: 340 }),
@@ -26,7 +10,7 @@ export const TIERS = Object.freeze([
   Object.freeze({ id: "mythic", min: 20, word: "Mythic", amplitudePx: 5, durationMs: 620 }),
 ]);
 
-/** Hard caps. A phone board stays readable inside about 6px and 700ms. */
+// A phone board stays readable inside about 6px and 700ms.
 export const SHAKE_CAP_PX = 6;
 export const SHAKE_CAP_MS = 700;
 export const NARROW_SHAKE_CAP_PX = 6;
@@ -37,7 +21,7 @@ export const BOARD_CLEAR_WORD = "BOARD CLEAR";
 export const BOARD_CLEAR_AMP_BONUS = 1;
 export const BOARD_CLEAR_MS_BONUS = 80;
 
-/** Bedtime matches the win effects: about one third of the classic shake. */
+// Bedtime shake is one third of the classic shake, matching the win-effect budget.
 export const BEDTIME_SCALE = 1 / 3;
 export const NARROW_AMP_SCALE = 0.85;
 export const NARROW_MS_SCALE = 0.9;
@@ -63,7 +47,6 @@ export function tierRow(count) {
   return row;
 }
 
-/** Tier id, or null when the chain is too short to show. */
 export function comboTier(count) {
   return tierRow(count)?.id ?? null;
 }

@@ -1,5 +1,3 @@
-// Card physics: pile skew, backs, sheen permission, drag landing.
-// GITHUB_PAGES=true npm run build && GITHUB_PAGES=true npx vite preview --host 127.0.0.1 --port 4173 --strictPort
 // BASE=http://127.0.0.1:4173/solitaire/ node e2e/card-physics.mjs
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
@@ -192,8 +190,7 @@ const storedBack = await page.evaluate(() => {
 });
 check("the dealt back is written into the save", storedBack === opened, storedBack);
 
-// Fresh context so the live deal page cannot persist() over the patched back
-// when this tab is hidden or a second page in the same context loads.
+// A new context, so hiding this tab cannot persist over the patched back.
 const packed = await page.evaluate(() => localStorage.getItem("grok-solitaire-v1"));
 const resumeCtx = await browser.newContext(desktop);
 await resumeCtx.addInitScript((raw) => {

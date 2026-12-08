@@ -1,4 +1,3 @@
-/** Tiny, stable pile offset. Same card + deal + pile always lands the same way. */
 
 const PILE_ZONES = new Set(["tableau", "cascade", "column", "side"]);
 
@@ -13,7 +12,7 @@ export function getPileSeed() {
   return dealSeed;
 }
 
-/** FNV-1a, 32-bit. Integer only so every engine agrees. */
+// FNV-1a 32-bit, integer only so every engine agrees.
 export function hashSkew(text) {
   let h = 2166136261;
   const s = String(text);
@@ -32,10 +31,6 @@ function round3(n) {
   return Math.round(n * 1000) / 1000;
 }
 
-/**
- * Rotation about ±1.5° and a 1–2px shift.
- * `index` is the pile column, not the row, so burying a card does not reshuffle the ones under it.
- */
 export function pileSkew(cardId, seed, zone = "", index = 0) {
   const key = `${Number(seed) >>> 0}|${cardId ?? ""}|${zone}|${index ?? ""}`;
   const h = hashSkew(key);
@@ -50,7 +45,6 @@ export function isPileZone(zone) {
   return PILE_ZONES.has(zone);
 }
 
-/** Write unitless --pile-rot / --pile-dx / --pile-dy. CSS scales them. No-op outside piles. */
 export function applyPileSkew(el, card, loc, seed = dealSeed) {
   if (!el?.style || !loc || !PILE_ZONES.has(loc.zone)) return null;
   const skew = pileSkew(card?.id ?? "", seed, loc.zone, loc.index);

@@ -15,7 +15,6 @@ export function cloneState(state) {
   return structuredClone(state);
 }
 
-/** Undo restores a snapshot but keeps the live clock so elapsed time does not jump. */
 export function continueClock(current, snapshot) {
   return transferClock(current, cloneState(snapshot));
 }
@@ -32,11 +31,6 @@ function inRange(index, length) {
   return Number.isInteger(index) && index >= 0 && index < length;
 }
 
-/**
- * `onto` is a card, or an empty pile `{ zone: "corner" | "side" }`.
- * A card builds down one rank in the other color.
- * An empty corner takes a king. An empty side takes any card.
- */
 export function canBuild(card, onto) {
   if (!card || !onto) return false;
   if (onto.rank == null) {
@@ -53,7 +47,6 @@ export function cardsInCorners(state) {
   return state.corners.reduce((n, pile) => n + pile.length, 0);
 }
 
-/** Corners that hold at least one card, not the total number of cards. */
 export function filledCorners(state) {
   if (!state?.corners) return 0;
   return state.corners.reduce((n, pile) => n + (pile.length > 0 ? 1 : 0), 0);
@@ -63,10 +56,7 @@ export function cornerProgressLabel(state) {
   return `${filledCorners(state)}/${CORNER_COUNT}`;
 }
 
-/**
- * Move target for a decent hint-following run. Filled in after the
- * measurement in docs/batch6-spec.md. FreeCell's 120 is a different game.
- */
+// Measured hint-follow length for King's Corners. FreeCell's 120 is a different game.
 export const MOVE_GOAL = 150;
 
 export function isWon(state) {
@@ -81,11 +71,6 @@ function emptyPiles(n) {
   return Array.from({ length: n }, () => []);
 }
 
-/**
- * Sides are filled N, E, S, W. A king dealt to a side goes to the lowest-index
- * empty corner instead, and that side is dealt again. Corners are indexed
- * northwest, northeast, southwest, southeast.
- */
 export function deal({ seed } = {}) {
   const resolvedSeed = resolveSeed(seed);
   const deck = shuffle(buildDeck(), mulberry32(resolvedSeed));
@@ -154,7 +139,6 @@ function readDest(state, to) {
   return { ok: true, pile: piles[to.index] };
 }
 
-/** A whole side pile moved onto an empty side. The piles are the same set. */
 function isPointlessSideMove(state, from, to) {
   if (from?.zone !== "side" || to?.zone !== "side") return false;
   const pile = state.sides?.[from.index];
@@ -210,11 +194,6 @@ export function moveCards(state, from, to) {
   return { ok: true, state: next };
 }
 
-/**
- * Draw one card, or turn the waste back over into the stock when the stock is empty.
- * A recycle with no non-stock move since the previous recycle increments `idlePasses`.
- * Two idle passes in a row set `stuck`.
- */
 export function drawStock(state) {
   if (!state) return fail(state, "missing state");
   if (state.won || isWon(state)) return fail(state, "game already won");
@@ -263,7 +242,6 @@ export function listLegalMoves(state) {
   return moves;
 }
 
-/** Layout only. Moves and idle passes are left out so a rising potential cannot cycle. */
 export function layoutKey(state) {
   const ids = (pile) => (pile || []).map((card) => card.id).join(".");
   return [
@@ -282,7 +260,6 @@ function sideRunScore(pile) {
   return pile.length * pile.length;
 }
 
-/** A waste top that builds on a corner or a non-empty side. An empty side does not count. */
 function wasteTopPlays(state) {
   const card = top(state.waste);
   if (!card) return false;
@@ -340,7 +317,6 @@ function cornerReady(state) {
 
 const potCache = new Map();
 
-/** Higher is better. Depends only on the layout, so a strict increase cannot repeat a key. */
 export function potential(state) {
   const key = layoutKey(state);
   if (potCache.has(key)) return potCache.get(key);
@@ -356,11 +332,6 @@ export function potential(state) {
   return value;
 }
 
-/**
- * The legal move or draw that most raises `potential`.
- * A recycle that only restores the same pass does not raise it, so it is not hinted.
- * Returns null when nothing increases the potential.
- */
 export function hint(state) {
   if (!state || state.won || isWon(state)) return null;
   const base = potential(state);
@@ -380,7 +351,6 @@ export function hint(state) {
   return best;
 }
 
-/** Follow hints until they stop. `repeated` is a layout seen twice. `noProgress` is a hint that did not rise. */
 export function followHints(state, limit = 80) {
   const seen = [];
   let current = state;

@@ -92,7 +92,6 @@ describe("deal tracker", () => {
     tracker.leave();
     expect(rows()).toHaveLength(1);
 
-    // reload and resume the same deal, then win it
     const again = createDealTracker({ game: "klondike", storage, now: () => 0 });
     const resumed = structuredClone(a);
     again.observe(resumed);

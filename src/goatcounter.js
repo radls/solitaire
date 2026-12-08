@@ -1,9 +1,5 @@
-/**
- * Path-only GoatCounter pixel for the live GitHub Pages game.
- * Dev, private, file, and automated loads never send a request.
- * One GET per fresh load: p=/solitaire and a cache-buster. No q, r, or t.
- */
 
+// The count pixel is path-only: no query, referrer, or page title.
 export const GOATCOUNTER_COUNT_ENDPOINT = "https://radls.goatcounter.com/count";
 export const GOATCOUNTER_PATH = "/solitaire";
 
@@ -38,7 +34,6 @@ function isUncountedHost(hostname) {
   return false;
 }
 
-/** False for file, loopback, private/LAN, empty host, and browser automation. */
 export function shouldCountVisit({ hostname, protocol, webdriver } = {}) {
   if (String(protocol ?? "").toLowerCase() === "file:") return false;
   if (webdriver) return false;
@@ -46,15 +41,10 @@ export function shouldCountVisit({ hostname, protocol, webdriver } = {}) {
   return true;
 }
 
-/** Documented cache-buster; GoatCounter ignores the value. */
 export function goatcounterCacheBuster() {
   return Math.random().toString(36).slice(2, 8);
 }
 
-/**
- * Official no-JS pixel URL. Query is only p=/solitaire and optional rnd.
- * Never adds q, r, or t.
- */
 export function goatcounterPixelUrl({ rnd } = {}) {
   const url = new URL(GOATCOUNTER_COUNT_ENDPOINT);
   url.searchParams.set("p", GOATCOUNTER_PATH);
@@ -90,10 +80,6 @@ function sendCountPixel(url, env) {
   return false;
 }
 
-/**
- * Send the path-only pixel once. Never throws.
- * Returns true only when a count request was started.
- */
 export function installGoatCounter(env = globalThis) {
   try {
     const location = env.location || {};

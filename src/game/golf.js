@@ -15,7 +15,6 @@ export function cloneState(state) {
   return structuredClone(state);
 }
 
-/** Undo restores a snapshot but keeps the live clock so elapsed time does not jump. */
 export function continueClock(current, snapshot) {
   return transferClock(current, cloneState(snapshot));
 }
@@ -28,10 +27,6 @@ function fail(state, reason) {
   return { ok: false, reason, state };
 }
 
-/**
- * One rank apart. Suit is ignored.
- * A king accepts nothing, so nothing wraps between king and ace.
- */
 export function canPlay(card, wasteTop) {
   if (!card || !wasteTop) return false;
   if (wasteTop.rank === 13) return false;
@@ -60,18 +55,11 @@ export function score(state) {
   return cardsLeft(state);
 }
 
-/**
- * Lowest score the rules can record.
- * A cleared board scores minus the cards still in the stock.
- * Drawing only raises that number, so the minimum is a clear that never draws:
- * the opening stock, which is the deck minus the seven columns and the first waste card.
- */
 export function minimumScore() {
   const openingStock = buildDeck().length - COLUMN_COUNT * COLUMN_ROWS - 1;
   return -openingStock;
 }
 
-/** Copy for a loss that left 1–3 column cards. A cleared board is a win, not a near miss. */
 export function nearMissLine(state) {
   if (!isRoundOver(state) || isCleared(state)) return "";
   const left = cardsLeft(state);
@@ -166,10 +154,6 @@ export function listLegalMoves(state) {
   return moves;
 }
 
-/**
- * `{ type: "play", col }` for a playable exposed card (prefer a column whose
- * newly exposed card would then be playable), else `{ type: "draw" }`, else null.
- */
 export function hint(state) {
   if (!state || state.over || isCleared(state)) return null;
   const wasteTop = top(state.waste);
@@ -188,7 +172,6 @@ export function hint(state) {
   return null;
 }
 
-/** One hint's highlights. A play lights that card and the waste, never the stock. */
 export function golfHintTargets(move) {
   if (!move) return [];
   if (move.type === "draw") return ["stock"];

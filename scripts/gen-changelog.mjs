@@ -1,7 +1,3 @@
-// Builds public/changelog.html from real history only:
-// git log (deploys), REVIEW_*.md notes added per commit, and QA verdicts
-// recorded under /workspace/qa (SUMMARY.md / README.txt first lines).
-// Run: node scripts/gen-changelog.mjs [qaDir]
 import { execSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 

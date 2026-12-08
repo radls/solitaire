@@ -1,6 +1,4 @@
-// Browser test (not part of npm test). Needs playwright-core + Chrome, e.g.:
-//   cd /workspace/pwtools && npm i playwright-core && BASE=http://127.0.0.1:4173/solitaire/ node e2e.mjs
-//   CRONLY=1 / B2ONLY=1 / B3ONLY=1 / B4ONLY=1 / PICKONLY=1 run only those groups.
+// BASE=http://127.0.0.1:4173/solitaire/ node e2e/browser-test.mjs
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
 const BASE = process.env.BASE || "http://127.0.0.1:4173/solitaire/";
@@ -15,7 +13,6 @@ const strip = (s) => { const o = JSON.parse(s); delete o.startedAt; delete o.pau
 
 async function tapEl(page, loc, touch) { try { if (touch) await loc.tap({ timeout: 4000 }); else await loc.click({ timeout: 4000 }); } catch (e) { console.log("  (tap failed: " + e.message.split("\n")[0] + ")"); } await page.waitForTimeout(150); }
 async function drag(page, ctx, srcLoc, dstLoc, touch) {
-  // Measure only once slides settle: a box read mid-slide goes stale if the slide ends before the press lands (flaky drag after Undo).
   await page.waitForFunction(() => !window.__solitaire?.isAnimating?.(), null, { timeout: 3000 }).catch(() => {});
   const sb = await srcLoc.boundingBox(); const db = await dstLoc.boundingBox();
   const sx = sb.x + sb.width / 2, sy = sb.y + Math.min(12, sb.height / 2), dx = db.x + db.width / 2, dy = db.y + db.height / 2;
@@ -37,7 +34,6 @@ async function pick(page, id) {
 }
 async function closeModal(page) { const m = page.locator('#overlay:not([hidden]) .modal'); if (await m.isVisible().catch(() => false)) { await page.keyboard.press("Escape"); await page.waitForTimeout(150); } }
 const winVisible = (page) => page.locator('[data-testid="win-modal"]').isVisible().catch(() => false);
-
 
 async function layoutChecks(page, G, P, label) {
   const r = await page.evaluate(() => {
@@ -93,14 +89,12 @@ async function hintCheck(page, G, P) {
   ok(G, P, "Hint highlights a move or the stock", h > 0 && after !== before, `${h} highlighted; "${after}"`);
 }
 async function confirmCheck(page, G, P, touch) {
-  // requires moves > 0 and game in progress
   const st0 = strip(await S(page));
   await page.locator('[data-testid="btn-new"]:visible, [data-testid="thumb-new"]:visible').first().click(); await page.waitForTimeout(250);
   const vis = await page.locator('[data-testid="confirm-modal"]').isVisible().catch(() => false);
   ok(G, P, "New mid-game asks to confirm", vis);
   if (vis) { await page.locator('[data-testid="confirm-cancel"]').click(); await page.waitForTimeout(200); }
   ok(G, P, "Keep playing keeps progress", strip(await S(page)) === st0);
-  // replay (golf/kings)
   if (G === "golf" || G === "kings") {
     let rb = page.locator('[data-testid="btn-replay"]').first();
     if (!(await rb.isVisible().catch(() => false))) { await openHelp(page); rb = page.locator('#overlay [data-testid="btn-replay"]').first(); }
@@ -233,7 +227,6 @@ async function klondike(page, ctx, P, touch) {
   await layoutChecks(page, G, P, "deal");
   let st = JSON.parse(await S(page));
   ok(G, P, "deal 52 cards / 7 cols", st.tableau.length === 7 && st.tableau.flat().length + st.stock.length + st.waste.length + st.foundations.flat().length === 52);
-  // ensure a non-draw legal move exists (draw up to 30)
   let mv = null;
   for (let i = 0; i < 30; i++) {
     const ms = await H(page, () => window.__solitaire.listMoves());
@@ -241,7 +234,6 @@ async function klondike(page, ctx, P, touch) {
     if (mv) break;
     await tapEl(page, page.locator('[data-drop="stock"]').first(), touch);
   }
-  // illegal: find tableau top a -> tableau b not legal
   st = JSON.parse(await S(page));
   const legal = await H(page, () => window.__solitaire.listMoves());
   let ill = null;
@@ -256,7 +248,6 @@ async function klondike(page, ctx, P, touch) {
     ok(G, P, "illegal tap move rejected", strip(await S(page)) === before, `col${ill[0]}->col${ill[1]}`);
     await page.keyboard.press("Escape");
   } else ok(G, P, "illegal tap move rejected", false, "no illegal pair found");
-  // legal tap move
   if (mv) {
     await page.waitForTimeout(600); // avoid the app's double-tap window from the previous tap
     const h0 = await H(page, () => window.__solitaire.historyLength());
@@ -272,7 +263,6 @@ async function klondike(page, ctx, P, touch) {
     await tapEl(page, page.locator('[data-testid="btn-undo"]:visible, [data-testid="thumb-undo"]:visible'), false);
     ok(G, P, "undo restores state", strip(await S(page)) === strip(before));
   } else ok(G, P, "legal tap-select-tap move", false, "no legal move found");
-  // drag
   const ms2 = await H(page, () => window.__solitaire.listMoves());
   const dm = ms2.find(m => m.kind !== "draw" && m.from.zone === "tableau");
   if (dm) {
@@ -281,7 +271,6 @@ async function klondike(page, ctx, P, touch) {
     ok(G, P, "drag move", (await H(page, () => window.__solitaire.historyLength())) === h0 + 1, JSON.stringify(dm));
   } else ok(G, P, "drag move", true, "no tableau move in this deal; skipped");
   await page.screenshot({ path: `${SHOTS}/${P}-klondike.png` });
-  // persistence + timer continuity across reload + undo
   const snap = strip(await S(page));
   await page.waitForTimeout(1200);
   await page.reload(); await page.waitForTimeout(600);
@@ -294,7 +283,6 @@ async function klondike(page, ctx, P, touch) {
     const e1 = await H(page, () => Date.now() - window.__solitaire.getState().startedAt);
     ok(G, P, "timer continuous on undo after reload", Math.abs(e1 - e0) < 1500, `${e0}ms -> ${e1}ms`);
   } else ok(G, P, "timer continuous on undo after reload", true, "no history; skipped");
-  // long column layout check
   await H(page, () => {
     const s = structuredClone(window.__solitaire.getState());
     const all = [...s.tableau.flat(), ...s.stock, ...s.waste, ...s.foundations.flat()].map(c => ({ ...c }));
@@ -312,7 +300,6 @@ async function klondike(page, ctx, P, touch) {
   await page.waitForTimeout(300);
   await layoutChecks(page, G, P, "19-card column");
   await page.screenshot({ path: `${SHOTS}/${P}-klondike-long.png` });
-  // win
   await H(page, () => {
     const s = structuredClone(window.__solitaire.getState());
     const all = [...s.tableau.flat(), ...s.stock, ...s.waste, ...s.foundations.flat()];
@@ -350,13 +337,11 @@ async function freecell(page, ctx, P, touch) {
   ok(G, P, "enter deal #1", st.dealNumber === 1 && JSON.stringify(st.cascades.map(c => c.length)) === "[7,7,7,7,6,6,6,6]");
   ok(G, P, "deal #1 col1 = JD KD 2S 4C 3S 6D 6S", st.cascades[0].map(c => c.id).join(",") === "diamonds-11,diamonds-13,spades-2,clubs-4,spades-3,diamonds-6,spades-6");
   await page.waitForTimeout(600);
-  // illegal: 6S (c0) onto 9C (c1)
   let before = strip(await S(page));
   await tapEl(page, page.locator('.card[data-zone="cascade"][data-index="0"]').last(), touch);
   await tapEl(page, page.locator('[data-drop="cascade:1"]'), touch);
   ok(G, P, "illegal move rejected (6S on 9C)", strip(await S(page)) === before);
   await page.keyboard.press("Escape");
-  // legal tap: 6S -> freecell 0
   before = await S(page);
   await tapEl(page, page.locator('.card[data-zone="cascade"][data-index="0"]').last(), touch);
   const fs1 = await statusText(page);
@@ -367,14 +352,12 @@ async function freecell(page, ctx, P, touch) {
   ok(G, P, "legal tap move to free cell", st.cascades[0].length === 6 && st.freecells[0]?.id === "spades-6");
   await hintCheck(page, G, P);
   await confirmCheck(page, G, P, touch);
-  // drag: 6D (c0) -> freecell 1
   await drag(page, ctx, page.locator('.card[data-zone="cascade"][data-index="0"]').last(), page.locator('[data-drop="freecell:1"]'), touch);
   st = JSON.parse(await S(page));
   ok(G, P, "drag move to free cell", st.freecells[1]?.id === "diamonds-6");
   await tapEl(page, page.locator('[data-testid="btn-undo"]:visible, [data-testid="thumb-undo"]:visible'), false);
   await tapEl(page, page.locator('[data-testid="btn-undo"]:visible, [data-testid="thumb-undo"]:visible'), false);
   ok(G, P, "undo x2 restores deal", strip(await S(page)) === strip(before));
-  // QA path: 2 moves, Help -> Deal (same #) must confirm; Keep playing keeps progress; go-ahead resets
   await page.waitForTimeout(600);
   for (const fcIdx of [0, 1]) {
     await tapEl(page, page.locator('.card[data-zone="cascade"][data-index="0"]').last(), touch);
@@ -399,7 +382,6 @@ async function freecell(page, ctx, P, touch) {
   await page.locator('[data-testid="confirm-ok"]').click().catch(() => {}); await page.waitForTimeout(300);
   const after2 = JSON.parse(await S(page));
   ok(G, P, "confirming Deal starts that deal fresh", after2.dealNumber === 2 && after2.moves === 0 && (await H(page, () => window.__solitaire.historyLength())) === 0, `deal=${after2.dealNumber} moves=${after2.moves}`);
-  // with 0 moves, Deal acts immediately
   await openHelp(page);
   await page.locator('[data-testid="deal-input"]').fill("1");
   await page.locator('[data-testid="deal-input"]').press("Enter");
@@ -407,7 +389,6 @@ async function freecell(page, ctx, P, touch) {
   const after1 = JSON.parse(await S(page));
   ok(G, P, "Deal with 0 moves acts immediately", after1.dealNumber === 1 && !(await page.locator('[data-testid="confirm-modal"]').isVisible().catch(() => false)));
   await closeModal(page);
-  // supermove limit through engine hook: 4 full freecells, no empty cascades -> 2-card run illegal
   const sm = await H(page, () => {
     const s = structuredClone(window.__solitaire.getState());
     const all = [...s.cascades.flat(), ...s.freecells.filter(Boolean), ...s.foundations.flat()];
@@ -417,7 +398,7 @@ async function freecell(page, ctx, P, touch) {
     s.foundations = [[], [], [], []];
     s.freecells = [by["clubs-3"], by["clubs-4"], by["clubs-5"], by["clubs-6"]];
     s.cascades = Array.from({ length: 8 }, () => []);
-    s.cascades[0] = [by["clubs-10"], by["spades-9"], by["hearts-8"]]; // wait: 9S on 10C same color; base irrelevant
+    s.cascades[0] = [by["clubs-10"], by["spades-9"], by["hearts-8"]];
     s.cascades[1] = [by["hearts-10"]];
     rest.forEach((c, i) => s.cascades[2 + (i % 6)].push(c));
     s.won = false;
@@ -430,12 +411,10 @@ async function freecell(page, ctx, P, touch) {
   await page.waitForTimeout(200);
   await layoutChecks(page, G, P, "long cascades");
   await page.screenshot({ path: `${SHOTS}/${P}-freecell.png` });
-  // persistence
   const snap = strip(await S(page));
   await page.reload(); await page.waitForTimeout(600);
   await pick(page, G);
   ok(G, P, "state persists across reload", strip(await S(page)) === snap);
-  // finish animation: last user move triggers stepwise foundation moves, win modal only after the last card lands
   await H(page, () => {
     const s = structuredClone(window.__solitaire.getState());
     const all = []; for (const su of ["clubs", "diamonds", "hearts", "spades"]) for (let r = 1; r <= 13; r++) all.push({ id: `${su}-${r}`, suit: su, rank: r, faceUp: true });
@@ -451,7 +430,6 @@ async function freecell(page, ctx, P, touch) {
     s.cascades[3] = [by["spades-13"], by["diamonds-12"], by["clubs-11"]];
     s.cascades[4] = [by["clubs-12"] ? by["hearts-12"] : null].filter(Boolean).slice(0, 0);
     s.cascades[5] = [by["spades-12"]].slice(0, 0);
-    // put the four 11s? already placed; the four Jacks (11) are tops; move a 10-level blocker: put JS on top of the free cell route
     s.won = false; s.wonAt = null;
     window.__solitaire.setState(s);
   });
@@ -459,7 +437,6 @@ async function freecell(page, ctx, P, touch) {
   const finBtn = page.locator('[data-testid="btn-finish"]');
   const finVisible = await finBtn.isVisible().catch(() => false);
   ok(G, P, "Finish button shown for a solved board", finVisible);
-  // user move: JS (cascade 0 top) to a free cell, which should kick off the stepwise finish
   await tapEl(page, page.locator('.card[data-zone="cascade"][data-index="0"]').last(), touch);
   await tapEl(page, page.locator('[data-drop="freecell:0"]'), touch);
   const samples = []; let modalEarly = false; let sawAnim = false;
@@ -476,7 +453,6 @@ async function freecell(page, ctx, P, touch) {
   ok(G, P, "Tip shown on win screen after the finish animation", await page.locator('[data-testid="win-modal"] [data-testid="btn-tip"]').isVisible().catch(() => false));
   await page.screenshot({ path: `${SHOTS}/${P}-freecell-finish-win.png` });
   await closeModal(page);
-  // Finish button path
   await H(page, () => {
     const s = structuredClone(window.__solitaire.getState());
     const all = []; for (const su of ["clubs", "diamonds", "hearts", "spades"]) for (let r = 1; r <= 13; r++) all.push({ id: `${su}-${r}`, suit: su, rank: r, faceUp: true });
@@ -499,7 +475,6 @@ async function freecell(page, ctx, P, touch) {
   for (let i = 0; i < 80 && !done; i++) { const f = await H(page, () => window.__solitaire.getState().foundations.flat().length); s2.push(f); done = f === 52 && (await winVisible(page)); if (!done) await page.waitForTimeout(60); }
   ok(G, P, "Finish button completes without stalling", done, `counts ${[...new Set(s2)].join(",")}`);
   await closeModal(page);
-  // win
   await H(page, () => {
     const s = structuredClone(window.__solitaire.getState());
     const all = [...s.cascades.flat(), ...s.freecells.filter(Boolean), ...s.foundations.flat()];
@@ -535,7 +510,6 @@ async function golf(page, ctx, P, touch) {
   await closeModal(page);
   await layoutChecks(page, G, P, "deal");
   await hintCheck(page, G, P);
-  // ensure a playable column exists (draw if needed)
   let moves = await H(page, () => window.__solitaire.listMoves());
   for (let i = 0; i < 16 && !moves.some(m => m.type === "play"); i++) { await tapEl(page, page.locator('[data-drop="stock"]'), touch); moves = await H(page, () => window.__solitaire.listMoves()); }
   st = JSON.parse(await S(page));
@@ -559,17 +533,14 @@ async function golf(page, ctx, P, touch) {
     ok(G, P, "drag play to waste", st.columns[c].length === JSON.parse(before).columns[c].length - 1);
     await confirmCheck(page, G, P, touch);
   } else ok(G, P, "legal tap play to waste", false, "no playable column after drawing");
-  // stock draw is legal
   const sb = JSON.parse(await S(page)).stock.length;
   if (sb) { await tapEl(page, page.locator('[data-drop="stock"]'), touch); ok(G, P, "stock draw", JSON.parse(await S(page)).stock.length === sb - 1); }
   await page.screenshot({ path: `${SHOTS}/${P}-golf.png` });
-  // persistence
   const snap = strip(await S(page));
   await page.reload(); await page.waitForTimeout(600);
   ok(G, P, "reload returns to last game", await H(page, () => window.__solitaire.game()) === G);
   await pick(page, G);
   ok(G, P, "state persists across reload", strip(await S(page)) === snap);
-  // no-wrap check via forced state: waste K, column top A -> not playable
   await H(page, () => {
     const s = structuredClone(window.__solitaire.getState());
     const all = []; for (const su of ["spades", "hearts", "diamonds", "clubs"]) for (let r = 1; r <= 13; r++) all.push({ id: `${su}-${r}`, suit: su, rank: r, faceUp: true });
@@ -590,7 +561,6 @@ async function golf(page, ctx, P, touch) {
   await tapEl(page, page.locator('.card[data-zone="column"][data-index="1"]').last(), touch);
   ok(G, P, "no wrap: A and Q not playable on K", strip(await S(page)) === b4);
   await closeModal(page);
-  // cleared: waste 4H, column [5D], stock 2 cards
   await H(page, () => {
     const s = structuredClone(window.__solitaire.getState());
     const all = []; for (const su of ["spades", "hearts", "diamonds", "clubs"]) for (let r = 1; r <= 13; r++) all.push({ id: `${su}-${r}`, suit: su, rank: r, faceUp: true });
@@ -612,7 +582,6 @@ async function golf(page, ctx, P, touch) {
   await tipCheck(page, G, P);
   await page.screenshot({ path: `${SHOTS}/${P}-golf-cleared.png` });
   await closeModal(page);
-  // stuck round end via last stock draw
   await H(page, () => {
     const s = structuredClone(window.__solitaire.getState());
     const all = []; for (const su of ["spades", "hearts", "diamonds", "clubs"]) for (let r = 1; r <= 13; r++) all.push({ id: `${su}-${r}`, suit: su, rank: r, faceUp: true });
@@ -648,7 +617,6 @@ async function kings(page, ctx, P, touch) {
   await closeModal(page);
   await hintCheck(page, G, P);
   await layoutChecks(page, G, P, "deal");
-  // illegal tap: side a top -> side b where not legal
   const legal = await H(page, () => window.__solitaire.listMoves());
   let ill = null;
   for (let a = 0; a < 4 && !ill; a++) for (let b = 0; b < 4 && !ill; b++) {
@@ -663,7 +631,6 @@ async function kings(page, ctx, P, touch) {
     await page.keyboard.press("Escape");
   } else ok(G, P, "illegal tap move rejected", true, "no illegal pair; skipped");
   await page.waitForTimeout(600);
-  // find a legal non-draw move (draw up to 60 times)
   let mv = null;
   for (let i = 0; i < 60; i++) {
     const ms = await H(page, () => window.__solitaire.listMoves());
@@ -689,7 +656,6 @@ async function kings(page, ctx, P, touch) {
     ok(G, P, "drag move", (await H(page, () => window.__solitaire.historyLength())) === h1 + 1);
     await confirmCheck(page, G, P, touch);
   } else ok(G, P, "legal tap-select-tap move", false, "no legal move found");
-  // whole-pile move via tapping the bottom card
   await H(page, () => {
     const s = structuredClone(window.__solitaire.getState());
     const all = []; for (const su of ["spades", "hearts", "diamonds", "clubs"]) for (let r = 1; r <= 13; r++) all.push({ id: `${su}-${r}`, suit: su, rank: r, faceUp: true });
@@ -702,8 +668,9 @@ async function kings(page, ctx, P, touch) {
     window.__solitaire.setState(s);
   });
   await page.waitForTimeout(600);
-  { // tap the visible strip of the bottom card (the rest of it is covered by the card above)
+  {
     const bb = await page.locator('.card[data-zone="side"][data-index="0"]').first().boundingBox();
+    // y+6 is the visible strip; the card above covers the rest.
     if (touch) await page.touchscreen.tap(bb.x + bb.width / 2, bb.y + 6); else await page.mouse.click(bb.x + bb.width / 2, bb.y + 6);
     await page.waitForTimeout(200);
   }
@@ -712,13 +679,11 @@ async function kings(page, ctx, P, touch) {
   ok(G, P, "whole pile moves onto a side pile", st.sides[0].length === 0 && st.sides[1].map(c => c.id).join(",") === "clubs-10,hearts-9,spades-8", JSON.stringify(st.sides.map(p => p.map(c => c.id))));
   await page.screenshot({ path: `${SHOTS}/${P}-kings.png` });
   await layoutChecks(page, G, P, "after pile move");
-  // persistence
   const snap = strip(await S(page));
   await page.reload(); await page.waitForTimeout(600);
   ok(G, P, "reload returns to last game", await H(page, () => window.__solitaire.game()) === G);
   await pick(page, G);
   ok(G, P, "state persists across reload", strip(await S(page)) === snap);
-  // win: all corners complete except the ace of spades on a side pile
   await H(page, () => {
     const s = structuredClone(window.__solitaire.getState());
     const mk = (su, r) => ({ id: `${su}-${r}`, suit: su, rank: r, faceUp: true });
@@ -739,18 +704,16 @@ async function kings(page, ctx, P, touch) {
   await closeModal(page);
 }
 
-// ---- Play CR batch 1 checks ----
 const vis = (page, sel) => page.locator(sel).first().isVisible().catch(() => false);
 const todayKey = (page) => H(page, () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; });
 async function home(page) { await closeModal(page); await page.locator('[data-testid="btn-home"]').first().click(); await page.waitForTimeout(300); }
-async function uiBtn(page, name, P) { // phone uses the bottom thumb bar
+async function uiBtn(page, name, P) {
   const t = page.locator(`[data-testid="thumb-${name}"]`);
   if (P === "mobile" && await t.isVisible().catch(() => false)) return t;
   return page.locator(`[data-testid="btn-${name}"]`).first();
 }
 async function crChecks(page, ctx, P, touch) {
   const C = "cr";
-  // CR2 picker
   await home(page);
   const meters = await H(page, () => ["meter-time", "meter-moves", "meter-score"].map(id => document.getElementById(id)).filter(e => e && e.offsetParent && e.getClientRects().length).length);
   ok(C, P, "picker hides Time/Moves/Score placeholders", meters === 0, `${meters} visible`);
@@ -760,13 +723,11 @@ async function crChecks(page, ctx, P, touch) {
     ok(C, P, `Today's deal button on ${g}`, await vis(page, `[data-testid="daily-${g}"]`));
   }
   await page.screenshot({ path: `${SHOTS}/${P}-picker-cr.png` });
-  // honest resume: fresh klondike deal with 0 moves -> no Resume
   await pick(page, "klondike");
   await H(page, () => window.__solitaire.newGame({ seed: 4242 }));
   await page.waitForTimeout(300);
   await closeModal(page);
   const mv0 = await H(page, () => window.__solitaire.getState().moves);
-  // CR4: timer not started before first move
   await page.waitForTimeout(1300);
   const t0 = (await page.locator("#meter-time").textContent()).trim();
   ok(C, P, "timer waits for first move", mv0 === 0 && /^0:00$/.test(t0), `moves ${mv0}, ${t0}`);
@@ -777,13 +738,11 @@ async function crChecks(page, ctx, P, touch) {
   await page.waitForTimeout(1300);
   const t1 = (await page.locator("#meter-time").textContent()).trim();
   ok(C, P, "timer starts on first move", t1 !== "0:00", t1);
-  // pause while help open
   await openHelp(page); await page.waitForTimeout(300);
   const e1 = await H(page, () => document.getElementById("meter-time").textContent);
   await page.waitForTimeout(2200);
   const e2 = await H(page, () => document.getElementById("meter-time").textContent);
   ok(C, P, "timer pauses while Help is open", e1 === e2, `${e1} -> ${e2}`);
-  // CR5 rules on touch
   if (P === "mobile") {
     const order = await H(page, () => { const m = document.querySelector("#overlay .modal"); const tt = m?.querySelector('[data-testid="touch-tips"]'); const ps = m ? [...m.querySelectorAll("p, ul, ol, div[data-testid]")] : []; return { has: !!tt && !!tt.offsetParent, kbd: !!m?.querySelector('[data-testid="kbd-tips"]')?.offsetParent, firstText: tt ? ps.filter(e => !e.closest(".help-deal") && e.offsetParent).indexOf(tt) : -1 }; });
     ok(C, P, "touch: gesture tips shown first in Help", order.has && order.firstText >= 0 && order.firstText <= 1, JSON.stringify(order));
@@ -793,7 +752,6 @@ async function crChecks(page, ctx, P, touch) {
     ok(C, P, "desktop: keyboard shortcuts in Help", kbd);
   }
   await closeModal(page);
-  // reload keeps elapsed time
   const before = await H(page, () => document.getElementById("meter-time").textContent);
   await page.reload(); await page.waitForTimeout(700); await pick(page, "klondike");
   const after = await H(page, () => document.getElementById("meter-time").textContent);
@@ -801,7 +759,6 @@ async function crChecks(page, ctx, P, touch) {
   await home(page);
   const rt = (await page.locator('[data-testid="resume-klondike"]').textContent().catch(() => "")).trim();
   ok(C, P, "Resume after a real move shows time · moves", /Resume.*\d+:\d\d.*\d+ moves?/i.test(rt), rt);
-  // CR3 Klondike stuck modal
   await pick(page, "klondike");
   const stuckState = () => {
     const s = structuredClone(window.__solitaire.getState());
@@ -821,7 +778,7 @@ async function crChecks(page, ctx, P, touch) {
   await tapEl(page, page.locator('[data-drop="foundation:0"]'), touch);
   await page.waitForTimeout(400);
   let sm = await vis(page, '[data-testid="stuck-modal"]');
-  if (!sm) { // stock may still hold cards that must be cycled first; the check is reachability-based
+  if (!sm) {
     const st = await H(page, () => window.__solitaire.getState().stock.length);
     ok(C, P, "Klondike stuck modal (note)", true, `not shown immediately; stock ${st}`);
   }
@@ -843,12 +800,10 @@ async function crChecks(page, ctx, P, touch) {
     const s2 = await H(page, () => window.__solitaire.getState());
     ok(C, P, "stuck: Replay deals the same seed fresh", s2.seed === seed && s2.moves === 0 && !(await vis(page, '#overlay .modal')), `${s2.seed}/${seed} moves ${s2.moves}`);
   }
-  // CR5 thumb bar (phone) / none on desktop
   if (P === "mobile") {
     const tb = await H(page, () => { const bar = document.querySelector('[data-testid="thumb-bar"]'); if (!bar || getComputedStyle(bar).display === "none" || bar.hidden || !bar.getClientRects().length) return null; const bs = ["undo", "hint", "new"].map(n => bar.querySelector(`[data-testid="thumb-${n}"]`)); const tops = [...document.querySelectorAll('.toolbar [data-testid="btn-undo"], .toolbar [data-testid="btn-new"], .toolbar [data-testid="btn-hint"]')].filter(e => e.offsetParent).length; const r = bar.getBoundingClientRect(); return { all: bs.every(Boolean), h: Math.min(...bs.map(b => b?.getBoundingClientRect().height ?? 0)), bottom: Math.round(innerHeight - r.bottom), dupes: tops }; });
     ok(C, P, "thumb bar with Undo/Hint/New >= 44px at bottom", tb && tb.all && tb.h >= 43.5 && tb.bottom <= 2, JSON.stringify(tb));
     ok(C, P, "no duplicate Undo/Hint/New in top toolbar on phone", tb && tb.dupes === 0, JSON.stringify(tb));
-    // New with 0 moves: no confirm
     const s0 = await H(page, () => window.__solitaire.getState().seed);
     await page.locator('[data-testid="thumb-new"]').tap(); await page.waitForTimeout(300);
     const cf0 = await vis(page, '[data-testid="confirm-modal"]');
@@ -866,7 +821,6 @@ async function crChecks(page, ctx, P, touch) {
     ok(C, P, "thumb Undo works", (await H(page, () => window.__solitaire.historyLength())) === hl - 1);
     await page.locator('[data-testid="thumb-hint"]').tap(); await page.waitForTimeout(300);
     ok(C, P, "thumb Hint works", (await H(page, () => document.querySelectorAll(".hint-from, .hint-to").length)) > 0 || /stock|draw|move/i.test(await statusText(page)));
-    // larger cards: FreeCell then Golf
     for (const [g, minW] of [["freecell", 44], ["golf", 51]]) {
       await pick(page, g); await closeModal(page);
       const m = await H(page, () => { const cards = [...document.querySelectorAll("#table .card")]; const w = Math.max(...cards.map(c => c.getBoundingClientRect().width)); const bottom = Math.max(...cards.map(c => c.getBoundingClientRect().bottom)); const bar = document.querySelector('[data-testid="thumb-bar"]')?.getBoundingClientRect().top ?? innerHeight; const byCol = {}; for (const c of cards) (byCol[c.dataset.zone + ":" + c.dataset.index] ||= []).push(c.getBoundingClientRect().top); const steps = Object.values(byCol).filter(a => a.length > 2).map(a => a[1] - a[0]).filter(x => x > 0); return { w: Math.round(w), step: steps.length ? Math.round(Math.min(...steps)) : null, bottom: Math.round(bottom), bar: Math.round(bar) }; });
@@ -879,7 +833,6 @@ async function crChecks(page, ctx, P, touch) {
   } else {
     ok(C, P, "desktop: no thumb bar", !(await vis(page, '[data-testid="thumb-bar"]')));
   }
-  // CR1 daily deal (Golf, finish it)
   await home(page);
   const key = await todayKey(page);
   await page.locator('[data-testid="daily-golf"]').click(); await page.waitForTimeout(400);
@@ -891,7 +844,6 @@ async function crChecks(page, ctx, P, touch) {
   await home(page);
   await page.locator('[data-testid="daily-golf"]').click(); await page.waitForTimeout(400);
   ok(C, P, "daily deal is stable (same seed when reopened)", (await H(page, () => window.__solitaire.getState().seed)) === ds.seed);
-  // finish it: one play left
   await H(page, () => {
     const s = structuredClone(window.__solitaire.getState());
     const mk = (su, r) => ({ id: `${su}-${r}`, suit: su, rank: r, faceUp: true });
@@ -915,7 +867,6 @@ async function crChecks(page, ctx, P, touch) {
   ok(C, P, "no surprise/secret copy on picker", !surprise);
 }
 
-// ---- Fix pass checks: legacy timer, shuffle-only stuck, daily streak visibility ----
 const STORE = { klondike: "grok-solitaire-v1", freecell: "grok-solitaire:freecell", golf: "grok-solitaire:golf", kings: "grok-solitaire:kings" };
 async function fixChecks(page, ctx, P, touch) {
   const C = "cr";
@@ -923,7 +874,6 @@ async function fixChecks(page, ctx, P, touch) {
     await pick(page, g); await closeModal(page);
     await H(page, () => window.__solitaire.newGame()); await page.waitForTimeout(300); await closeModal(page);
     await page.waitForTimeout(300);
-    // a board saved by the old build: clock running from deal time, no moves (written from the picker so nothing overwrites it)
     await home(page);
     await H(page, ({ key, g }) => {
       const raw = JSON.parse(localStorage.getItem(key));
@@ -939,7 +889,6 @@ async function fixChecks(page, ctx, P, touch) {
     const rv = await vis(page, `[data-testid="resume-${g}"]`);
     ok(C, P, `${g}: no Resume for an untouched board`, !rv);
   }
-  // Known stuck deals for manual verification
   await page.goto(BASE + "?game=klondike&seed=22&draw=3"); await page.waitForTimeout(800);
   ok(C, P, "seed 22 draw 3: stuck modal opens on its own", await vis(page, '[data-testid="stuck-modal"]'));
   const sm22 = await H(page, () => document.querySelector('[data-testid="stuck-modal"]')?.innerText || "");
@@ -952,7 +901,6 @@ async function fixChecks(page, ctx, P, touch) {
   ok(C, P, "seed 148 draw 3: 8♠ onto 9♥ opens the stuck modal", await vis(page, '[data-testid="stuck-modal"]'), `moves ${await H(page, () => window.__solitaire.getState().moves)}`);
   await page.locator('[data-testid="stuck-replay"]').click().catch(() => {}); await page.waitForTimeout(300);
   await page.goto(BASE); await page.waitForTimeout(500);
-  // Klondike: only a pointless shuffle left -> No more moves
   await pick(page, "klondike"); await closeModal(page);
   await H(page, () => {
     const s = structuredClone(window.__solitaire.getState());
@@ -975,7 +923,6 @@ async function fixChecks(page, ctx, P, touch) {
   await closeModal(page);
 }
 
-// ---- Batch 2: tip entry points, once-a-day tip CTA, PWA, move feedback, first-visit picker ----
 const BTC_ADDR = "bc1qqhkwfx9l7umufx66s8kzep8yamtvhafea73fdj";
 async function golfQuickWin(page, touch) {
   await H(page, () => {
@@ -995,7 +942,6 @@ async function batch2(vp) {
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(BASE).origin }).catch(() => {});
   const page = await ctx.newPage();
   const errs = []; page.on("pageerror", e => errs.push(e.message));
-  // 5) first visit -> picker; untouched board -> picker; real move -> resume
   await page.goto(BASE); await page.waitForTimeout(700);
   ok(B, P, "first visit opens the Games picker", (await H(page, () => window.__solitaire.game())) === null && await vis(page, '[data-testid="picker"]'));
   await pick(page, "klondike"); await closeModal(page);
@@ -1005,7 +951,6 @@ async function batch2(vp) {
   await tapEl(page, page.locator('[data-drop="stock"]').first(), touch); await page.waitForTimeout(300);
   await page.reload(); await page.waitForTimeout(700);
   ok(B, P, "in-progress Klondike resumes on reload", (await H(page, () => window.__solitaire.game())) === "klondike");
-  // 1) tip entry on picker + Help
   await home(page);
   const pt = page.locator('[data-testid="picker-tip"]');
   const ptBox = await pt.boundingBox().catch(() => null);
@@ -1036,11 +981,9 @@ async function batch2(vp) {
     ok(B, P, `${g} Help has a Tip entry that opens the panel`, has && addr === BTC_ADDR, addr || (await H(page, () => (document.querySelector("#overlay")?.hidden ? "overlay hidden " : "") + (document.querySelector("#overlay")?.innerText || "").slice(0, 100))));
     await closeModal(page); await closeModal(page);
   }
-  // 2) once-a-day tip CTA (win), and PWA install hint after first win
   await H(page, () => localStorage.removeItem("grok-solitaire:tip"));
   await pick(page, "golf"); await closeModal(page);
   await H(page, () => window.__solitaire.newGame()); await page.waitForTimeout(300); await closeModal(page);
-  // Batch 5 #9: the hint needs a real install prompt (or iOS Safari). Simulate the Chrome event.
   await H(page, () => { const e = new Event("beforeinstallprompt", { cancelable: true }); e.prompt = () => {}; e.userChoice = Promise.resolve({ outcome: "dismissed" }); window.dispatchEvent(e); });
   await golfQuickWin(page, touch);
   const cta = page.locator('[data-testid="win-modal"] [data-testid="tip-cta"]');
@@ -1062,19 +1005,16 @@ async function batch2(vp) {
   ok(B, P, "second win today: no tip CTA, Tip button still there", !(await vis(page, '[data-testid="tip-cta"]')) && await vis(page, '[data-testid="win-modal"] [data-testid="btn-tip"]'));
   await closeModal(page); await page.waitForTimeout(500);
   ok(B, P, "install hint stays dismissed", !(await vis(page, '[data-testid="install-hint"]')));
-  // stuck panel CTA: new day -> shown once
   await H(page, () => { const d = new Date(Date.now() - 86400000); localStorage.setItem("grok-solitaire:tip", JSON.stringify({ ctaDay: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` })); });
   await page.goto(BASE + "?game=klondike&seed=22&draw=3"); await page.waitForTimeout(900);
   ok(B, P, "stuck panel shows the tip CTA once on a new day", await vis(page, '[data-testid="stuck-modal"] [data-testid="tip-cta"]'));
   await page.reload(); await page.waitForTimeout(900);
   ok(B, P, "stuck panel: no tip CTA again the same day", await vis(page, '[data-testid="stuck-modal"]') && !(await vis(page, '[data-testid="tip-cta"]')));
   await page.locator('[data-testid="stuck-new"]').click().catch(() => {}); await page.waitForTimeout(300);
-  // 3) manifest + icons
   const man = await H(page, async () => { const l = document.querySelector('link[rel="manifest"]'); if (!l) return null; const r = await fetch(l.href); const j = await r.json(); const icons = await Promise.all((j.icons || []).map(async i => { const u = new URL(i.src, l.href); const ir = await fetch(u); return { sizes: i.sizes, purpose: i.purpose || "", ok: ir.ok, type: ir.headers.get("content-type") }; })); const apple = document.querySelector('link[rel="apple-touch-icon"]'); const ar = apple ? await fetch(apple.href) : null; return { name: j.name, display: j.display, start: j.start_url, theme: j.theme_color, icons, apple: ar?.ok ?? false }; });
   ok(B, P, "manifest linked with name/standalone/theme", man && man.name && man.display === "standalone" && !!man.theme, JSON.stringify(man && { name: man.name, display: man.display, start: man.start, theme: man.theme }));
   ok(B, P, "manifest icons 192 + 512 + maskable load as PNG", man && ["192x192", "512x512"].every(sz => man.icons.some(i => i.sizes === sz && i.ok && /png/.test(i.type))) && man.icons.some(i => /maskable/.test(i.purpose) && i.ok), JSON.stringify(man?.icons));
   ok(B, P, "apple-touch-icon loads", man && man.apple);
-  // 4) feedback: invalid move shakes; hint pulses
   await pick(page, "freecell"); await closeModal(page); await page.waitForTimeout(600);
   const bad = await H(page, () => { const s = window.__solitaire.getState(); const legal = window.__solitaire.listMoves(); for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) { if (a === b) continue; if (!legal.some(m => m.from?.index === a && m.to?.zone === "cascade" && m.to?.index === b)) return [a, b]; } return null; });
   const zoneC = await H(page, () => document.querySelector('.card[data-zone="cascade"]') ? "cascade" : "tableau");
@@ -1095,7 +1035,6 @@ async function batch2(vp) {
   await ctx.close();
 }
 
-// ---- Batch 3: help tip above fold, install copy, tap shake, tip parity, night card faces ----
 async function watchShake(page) { await H(page, () => { window.__shook = false; new MutationObserver(ms => { for (const m of ms) { const t = m.target; if (t.classList?.contains("shake") || t.querySelector?.(".shake")) window.__shook = true; for (const n of m.addedNodes || []) if (n.classList?.contains("shake") || n.querySelector?.(".shake")) window.__shook = true; } }).observe(document.getElementById("table"), { attributes: true, subtree: true, attributeFilter: ["class"], childList: true }); }); }
 async function batch3(vp) {
   const B = "batch3", P = vp.P, touch = vp.touch;
@@ -1103,7 +1042,6 @@ async function batch3(vp) {
   const page = await ctx.newPage();
   const errs = []; page.on("pageerror", e => errs.push(e.message));
   await page.goto(BASE); await page.waitForTimeout(600);
-  // 1) Help tip above the fold
   for (const g of ["klondike", "freecell", "golf", "kings"]) {
     await pick(page, g); await closeModal(page); await openHelp(page);
     const r = await H(page, () => { const t = document.querySelector('#overlay [data-testid="help-tip"]'); const m = document.querySelector("#overlay .modal"); if (!t) return null; const b = t.getBoundingClientRect(); return { bottom: Math.round(b.bottom), h: Math.round(b.height), vh: innerHeight, scrolled: m ? m.scrollTop : 0 }; });
@@ -1111,7 +1049,6 @@ async function batch3(vp) {
     if (P === "mobile" && g === "kings") await page.screenshot({ path: `${SHOTS}/${P}-kings-help-tip.png` });
     await closeModal(page);
   }
-  // 3) illegal TAP shakes (Klondike + FreeCell), hint pulse in normal play
   await pick(page, "klondike"); await closeModal(page);
   await H(page, () => window.__solitaire.newGame({ seed: 4242 })); await page.waitForTimeout(400); await closeModal(page);
   const st = await H(page, () => window.__solitaire.getState());
@@ -1137,7 +1074,6 @@ async function batch3(vp) {
   await page.waitForTimeout(80);
   ok(B, P, "FreeCell: illegal tap move shakes the card", await H(page, () => window.__shook || !!document.querySelector(".shake")), JSON.stringify(badF));
   await page.keyboard.press("Escape").catch(() => {});
-  // 4) tip parity: stuck first today -> later win has no tip-cta
   await H(page, () => { const d = new Date(Date.now() - 86400000); localStorage.setItem("grok-solitaire:tip", JSON.stringify({ ctaDay: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` })); });
   await page.goto(BASE + "?game=klondike&seed=22&draw=3"); await page.waitForTimeout(900);
   const sc = await page.locator('[data-testid="stuck-modal"] [data-testid="tip-cta"]').boundingBox().catch(() => null);
@@ -1148,12 +1084,10 @@ async function batch3(vp) {
   await golfQuickWin(page, touch);
   ok(B, P, "then a win the same day: no second tip block (shared day key)", await winVisible(page) && !(await vis(page, '[data-testid="tip-cta"]')) && await vis(page, '[data-testid="win-modal"] [data-testid="btn-tip"]'));
   await closeModal(page); await page.waitForTimeout(400);
-  // 2) install copy without beforeinstallprompt
   const ih = await H(page, () => document.querySelector('[data-testid="install-hint"]')?.innerText || "");
   ok(B, P, "install hint without install event uses menu/bookmark wording", /browser menu/i.test(ih) && /bookmark/i.test(ih) && !(/Install\b/.test(ih) && false), ih.replace(/\s+/g, " "));
   ok(B, P, "no Install button without an install event", !(await vis(page, '[data-testid="install-go"]')));
   await page.locator('[data-testid="install-dismiss"]').click().catch(() => {});
-  // 5) softer night card faces
   const currentTheme = await H(page, () => document.documentElement.dataset.theme);
   if (currentTheme !== "night") {
     await page.locator("#btn-theme").click();
@@ -1181,31 +1115,25 @@ async function batch3(vp) {
   await ctx.close();
 }
 
-// ---- Batch 4: random deals never start stuck; shake in normal play; install copy ----
 async function batch4(vp) {
   const B = "batch4", P = vp.P, touch = vp.touch;
   const ctx = await browser.newContext(vp.opts);
   const page = await ctx.newPage();
   const errs = []; page.on("pageerror", e => errs.push(e.message));
-  // explicit seed keeps the stuck deal
   await page.goto(BASE + "?game=klondike&seed=22&draw=3"); await page.waitForTimeout(900);
   ok(B, P, "seed=22&draw=3 still opens the stuck panel at the deal", await vis(page, '[data-testid="stuck-modal"]'));
-  // random New deal whose first shuffle would be seed 22 -> reshuffled
   await H(page, () => { const real = Math.random; let n = 0; Math.random = () => (n++ === 0 ? 22.5 / 0xffffffff : real()); });
   await page.locator('[data-testid="stuck-new"]').click(); await page.waitForTimeout(600);
   const r1 = await H(page, () => ({ seed: window.__solitaire.getState().seed, dc: window.__solitaire.getState().drawCount, moves: window.__solitaire.getState().moves }));
   ok(B, P, "random New deal that would start stuck is reshuffled", r1.seed !== 22 && r1.dc === 3 && r1.moves === 0 && !(await vis(page, '[data-testid="stuck-modal"]')), JSON.stringify(r1));
-  // same via the toolbar/thumb New with 0 moves
   await H(page, () => { const real = Math.random; let n = 0; Math.random = () => (n++ === 0 ? 22.5 / 0xffffffff : real()); });
   await (await uiBtn(page, "new", P)).click(); await page.waitForTimeout(600);
   const r2 = await H(page, () => window.__solitaire.getState().seed);
   ok(B, P, "toolbar New also skips a stuck-at-start shuffle", r2 !== 22 && !(await vis(page, '[data-testid="stuck-modal"]')), String(r2));
-  // Replay of an explicit stuck seed keeps it
   await page.goto(BASE + "?game=klondike&seed=22&draw=3"); await page.waitForTimeout(900);
   await page.locator('[data-testid="stuck-replay"]').click(); await page.waitForTimeout(600);
   ok(B, P, "Replay this deal keeps seed 22 (stuck again)", (await H(page, () => window.__solitaire.getState().seed)) === 22 && await vis(page, '[data-testid="stuck-modal"]'));
   await page.locator('[data-testid="stuck-new"]').click(); await page.waitForTimeout(600);
-  // shake: Klondike drag + Golf tap, normal play
   await closeModal(page);
   const st = await H(page, () => window.__solitaire.getState());
   const legal = await H(page, () => window.__solitaire.listMoves());
@@ -1222,7 +1150,6 @@ async function batch4(vp) {
   ok(B, P, "Golf: illegal tap shakes", gi >= 0 && await H(page, () => window.__shook || !!document.querySelector(".shake")), `col ${gi}`);
   await pick(page, "kings"); await closeModal(page); await page.waitForTimeout(600);
   const kl = await H(page, () => { const legal = window.__solitaire.listMoves(); const s = window.__solitaire.getState(); return { legal: legal.length, keys: Object.keys(s).join(",") }; });
-  // first win -> install copy
   await pick(page, "golf"); await H(page, () => window.__solitaire.newGame()); await page.waitForTimeout(300); await closeModal(page);
   await golfQuickWin(page, touch); await closeModal(page); await page.waitForTimeout(500);
   const ih = await H(page, () => document.querySelector('[data-testid="install-hint"]')?.innerText || "");
@@ -1318,7 +1245,6 @@ for (const vp of [
   }
   try { await fixChecks(page, ctx, vp.P, vp.touch); } catch (e) { ok("cr", vp.P, "fix exception", false, e.message.split("\n")[0]); }
   try { await crChecks(page, ctx, vp.P, vp.touch); } catch (e) { ok("cr", vp.P, "exception", false, e.message.split("\n")[0]); }
-  // theme toggle + sound default
   const prefs = await H(page, () => JSON.parse(localStorage.getItem("grok-solitaire:prefs") || "{}"));
   ok("shell", vp.P, "sound off by default", prefs.sound !== true, JSON.stringify(prefs));
   await page.locator('[data-testid="btn-theme"]').first().click(); await page.waitForTimeout(200);

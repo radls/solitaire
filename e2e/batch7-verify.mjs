@@ -1,5 +1,4 @@
-// Batch 7 browser check: card physics without layout change.
-// GITHUB_PAGES=true npm run build && GITHUB_PAGES=true npx vite preview --host 127.0.0.1 --port 4173
+// GITHUB_PAGES=true npm run build && GITHUB_PAGES=true npx vite preview --host 127.0.0.1 --port 4173 && node e2e/batch7-verify.mjs
 import { mkdirSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { chromium, devices, webkit } from "playwright-core";
@@ -613,7 +612,7 @@ async function verifyFlip(engine, page) {
     const finalState = await page.evaluate(async () => {
       const el = document.querySelector('.card[data-id="hearts-1"]');
       for (const anim of el.getAnimations({ subtree: true })) {
-        try { anim.finish(); } catch { /* already finished */ }
+        try { anim.finish(); } catch { }
       }
       const t0 = performance.now();
       while (performance.now() - t0 < 1600) {

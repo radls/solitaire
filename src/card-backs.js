@@ -1,7 +1,6 @@
 import { currentMotionPolicy } from "./motion.js";
 import { loadPrefs, savePrefs } from "./storage.js";
 
-/** Lattice is the original back. A new deal picks one of these. */
 export const CARD_BACKS = ["lattice", "diamond", "waves", "medallion", "stars", "herringbone"];
 
 export function coerceCardBack(id) {
@@ -20,7 +19,6 @@ export function pickCardBack(rng = Math.random) {
   return CARD_BACKS[i];
 }
 
-/** `deal` picks a new back. `resume` and ordinary play keep the one already stored. */
 export function nextCardBack(current, kind, rng = Math.random) {
   if (kind === "deal") return pickCardBack(rng);
   return coerceCardBack(current) || "lattice";
@@ -75,7 +73,6 @@ export function sheenVars(point) {
   };
 }
 
-/** Visible face-down cards first, so a sheen write does not restyle the page. */
 export function sheenStyleHosts(doc) {
   if (!doc) return [];
   const visible = doc.querySelectorAll?.("#table .card.face-down, #drag-layer .card.face-down");
@@ -102,7 +99,6 @@ export function writeSheenVars(doc, point) {
   return vars;
 }
 
-/** Stamp the last pointer/tilt point onto a newly rendered face-down card. */
 export function applyStoredSheen(el) {
   if (!el || !lastSheenPoint) return null;
   const vars = sheenVars(lastSheenPoint);
@@ -111,7 +107,6 @@ export function applyStoredSheen(el) {
   return vars;
 }
 
-/** Reapply the last sheen point to the current face-down cards. */
 export function syncSheenVars(doc, point = lastSheenPoint) {
   if (!point) return null;
   return writeSheenVars(doc, point);
@@ -127,8 +122,6 @@ export function isTiltListening() {
   return tiltOn;
 }
 
-/** True when tilt is on, or the saved opt-in is waiting for a user gesture.
- *  An explicit deny this session keeps the saved pref but shows Help off. */
 export function tiltSheenPressed() {
   if (resumeDenied) return false;
   return tiltOn || tiltWanted;
@@ -139,7 +132,6 @@ function unlistenTilt() {
     try {
       oriWin.removeEventListener("deviceorientation", oriHandler);
     } catch {
-      /* already gone */
     }
   }
   oriWin = null;
@@ -155,10 +147,7 @@ function listenTilt(win, handler) {
   tiltOn = true;
 }
 
-/**
- * iOS only exposes this as a user-gesture call. Never invoke it from page load.
- * Other browsers resolve as granted without a prompt.
- */
+// iOS grants deviceorientation only from a user gesture, not from page load.
 export async function requestTiltPermission(DOE = globalThis.DeviceOrientationEvent) {
   if (!DOE) return "unsupported";
   if (typeof DOE.requestPermission !== "function") return "granted";
@@ -194,10 +183,7 @@ function isDragging(doc) {
   return doc?.documentElement?.classList?.contains?.("is-dragging") === true;
 }
 
-/**
- * Device orientation is only useful on a phone. Desktop Chrome still exposes
- * the API, so require a touch screen or a coarse pointer.
- */
+// Desktop Chrome exposes DeviceOrientationEvent without a sensor, so require touch or a coarse pointer.
 export function tiltControlAvailable(env = {}) {
   const win = env.window ?? globalThis.window;
   const DOE = Object.prototype.hasOwnProperty.call(env, "DeviceOrientationEvent")
@@ -215,7 +201,6 @@ export function tiltControlAvailable(env = {}) {
   return touch || coarse;
 }
 
-/** Pause the idle shimmer when the tab is hidden. */
 export function syncSheenPaused(doc) {
   const hidden = doc?.visibilityState === "hidden" || doc?.hidden === true;
   const root = doc?.documentElement;
@@ -225,7 +210,6 @@ export function syncSheenPaused(doc) {
   return hidden;
 }
 
-/** Pointer sheen, optional device tilt, and the Help toggle. Does not request permission on load. */
 export function bootCardMotion(env = {}) {
   const win = env.window ?? globalThis.window;
   const doc = env.document ?? globalThis.document;
@@ -249,7 +233,6 @@ export function bootCardMotion(env = {}) {
       syncMotionFlag(doc.documentElement, event.matches === true);
     });
   } catch {
-    /* matchMedia without events */
   }
   if (!doc.documentElement.dataset.sheen) doc.documentElement.dataset.sheen = "idle";
 
@@ -287,7 +270,6 @@ export function bootCardMotion(env = {}) {
   };
   win.addEventListener("pointermove", onPointer);
 
-  // A finger leaves no hover, so return to the idle shimmer when a touch ends.
   const onPointerEnd = (event) => {
     if (event?.pointerType !== "touch" || tiltOn) return;
     pending = null;
@@ -308,7 +290,6 @@ export function bootCardMotion(env = {}) {
   } else {
     tiltWanted = env.tiltWanted === true;
   }
-  // A saved opt-in can listen immediately only when the browser has no permission prompt.
   if (!needsGesture && tiltWanted) listenTilt(win, onOrientation);
 
   const keepWanted = (on) => {
@@ -316,7 +297,6 @@ export function bootCardMotion(env = {}) {
     try {
       savePrefs({ tiltSheen: on });
     } catch {
-      /* private mode */
     }
     paintTiltButtons(doc, on);
   };
@@ -332,10 +312,7 @@ export function bootCardMotion(env = {}) {
     return false;
   };
 
-  // A saved opt-in that cannot listen on load is retried from the first board
-  // gesture. WebKit only treats pointerup/click as a user activation, not
-  // pointerdown. Keep the preference on deny or error; after an explicit
-  // denied this session, do not prompt again.
+// WebKit treats pointerup and click as user activation, not pointerdown.
   let resumeBusy = false;
   const resumeTilt = async () => {
     if (resumeBusy || resumeDenied || tiltOn || !tiltWanted) return false;
@@ -375,7 +352,6 @@ export function bootCardMotion(env = {}) {
       try {
         savePrefs({ tiltSheen: false });
       } catch {
-        /* private mode */
       }
       paintTiltButtons(doc, false);
       if (doc.documentElement.dataset.sheen === "tilt") doc.documentElement.dataset.sheen = "idle";

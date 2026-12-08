@@ -1,4 +1,3 @@
-/** Resolve the short SHA shown on the Games picker. Always returns a string; never throws. */
 
 function fromEnv(env) {
   const raw = String(env?.GITHUB_SHA ?? "").trim();
@@ -14,10 +13,6 @@ function samePath(realpath, a, b) {
   }
 }
 
-/**
- * @param {{ env?: Record<string, string | undefined>, root?: string, exec?: (args: string[]) => string, realpath?: (path: string) => string }} [opts]
- * @returns {string} 7-char lowercase SHA, or "local" when SHA/git can't be trusted
- */
 export function resolveBuildSha({ env = {}, root, exec, realpath } = {}) {
   try {
     const sha = fromEnv(env);
@@ -28,7 +23,6 @@ export function resolveBuildSha({ env = {}, root, exec, realpath } = {}) {
     const full = String(exec(["git", "-C", root, "rev-parse", "HEAD"]) ?? "").trim();
     if (/^[0-9a-f]{7,40}$/i.test(full)) return full.slice(0, 7).toLowerCase();
   } catch {
-    // No git, a parent repo, or a failed exec — use the fallback.
   }
   return "local";
 }

@@ -1,6 +1,4 @@
-// X Money tip option beside Bitcoin, and the win-screen "Donate with X Money" link. v1.5.6.
-// GITHUB_PAGES=true npm run build, then the preview on :4173 serves dist/.
-//   SHOTS=/workspace/qa/solitaire-v156-evidence BASE=http://127.0.0.1:4173/solitaire/ node e2e/tip-xmoney-verify.mjs
+// SHOTS=/workspace/qa/solitaire-v156-evidence BASE=http://127.0.0.1:4173/solitaire/ node e2e/tip-xmoney-verify.mjs
 import { mkdirSync } from "node:fs";
 import { chromium, webkit, devices } from "playwright-core";
 
@@ -41,7 +39,7 @@ function isXProfile(url) {
 function ignoreConsole(text, url = "") {
   const blob = `${text} ${url}`;
   if (/favicon/i.test(blob) && /404|not found|failed to load/i.test(blob)) return true;
-  // This sandbox's WebKit has no TLS. The font preconnect is existing markup.
+  // This sandbox's WebKit has no TLS, so ignore the font preconnect error.
   if (/TLS support is not available/i.test(blob)) return true;
   return false;
 }
@@ -78,7 +76,6 @@ async function openTip(page) {
   await page.waitForSelector('[data-testid="tip-btc-qr"] svg', { timeout: 8000 });
 }
 
-// First and last glyph of each word must share a line box. Mid-word wrap fails this.
 function wordBreakScript() {
   return ({ words, selector }) => {
     const el = document.querySelector(selector);

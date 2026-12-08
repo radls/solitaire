@@ -1,7 +1,4 @@
-// Resume the game in progress: reload, new tab, background, second instance, version upgrade.
-// Chromium: /usr/bin/google-chrome --no-sandbox, desktop 1280x800.
-// WebKit: devices["iPhone 13"]. If WebKit cannot launch, that engine is SKIP and Chromium still runs.
-//   ENGINES=chromium,webkit  GAMES=klondike,freecell,golf,kings  BASE=http://127.0.0.1:4173/solitaire/
+// ENGINES=chromium,webkit GAMES=klondike,freecell,golf,kings BASE=http://127.0.0.1:4173/solitaire/ node e2e/resume-verify.mjs
 import { chromium, webkit, devices } from "playwright-core";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, normalize, sep } from "node:path";
@@ -108,7 +105,6 @@ function timerOk(before, after) {
   if (!before || !after) return false;
   if (before.elapsed >= 1000 && after.elapsed < 800) return false;
   if (after.elapsed < before.elapsed - 500) return false;
-  // The away gap is frozen. A resume that added a 3s background wait lands past this.
   if (after.elapsed - before.elapsed > 2000) return false;
   return true;
 }
@@ -128,8 +124,6 @@ async function settle(page) {
 }
 
 async function playOne(page) {
-  // Try every listed move in order until the move count goes up. Some
-  // King's Corners deals list a move first that the board will not take.
   const kind = await page.evaluate(() => {
     const api = window.__solitaire;
     const ms = api.listMoves?.() || [];
@@ -201,7 +195,6 @@ async function arm(page, game) {
   }
 }
 
-/** Play until one move sits on top of a previous position and moves >= 3. */
 async function prepare(ctx, game) {
   const page = await open(ctx);
   await arm(page, game);
@@ -296,7 +289,6 @@ async function checkHistory(label, page, dealId) {
 
 async function runScenarios(eng, browser, opts) {
   for (const game of GAMES) {
-    // a. plain reload
     {
       const ctx = await browser.newContext(opts);
       try {
@@ -319,7 +311,6 @@ async function runScenarios(eng, browser, opts) {
       await ctx.close().catch(() => {});
     }
 
-    // b. close tab, new tab
     {
       const ctx = await browser.newContext(opts);
       try {
@@ -341,7 +332,6 @@ async function runScenarios(eng, browser, opts) {
       await ctx.close().catch(() => {});
     }
 
-    // c. background 3s
     {
       const ctx = await browser.newContext(opts);
       try {
@@ -366,7 +356,6 @@ async function runScenarios(eng, browser, opts) {
       await ctx.close().catch(() => {});
     }
 
-    // d1. older tab adopts the newer board, then hide/close does not overwrite it
     {
       const ctx = await browser.newContext(opts);
       try {
@@ -394,7 +383,6 @@ async function runScenarios(eng, browser, opts) {
           ok(`[${eng}] ${game}: older tab keeps bedtime theme`, shown.theme === "night", `theme ${shown.theme}`);
           if (game === "klondike") ok(`[${eng}] ${game}: older tab keeps draw count`, shown.drawCount === 3, `draw ${shown.drawCount}`);
           if (game === "golf") ok(`[${eng}] ${game}: older tab keeps score`, shown.score === newer.score, `score ${newer.score} -> ${shown.score}`);
-          // Close the newer tab first. The older tab's hide/close must not put its old board back.
           const frozen = await fp(B);
           const t0 = Date.now();
           await B.close();
@@ -420,7 +408,6 @@ async function runScenarios(eng, browser, opts) {
       await ctx.close().catch(() => {});
     }
 
-    // d2. a move from the older tab must not drop the newer moves
     {
       const ctx = await browser.newContext(opts);
       try {

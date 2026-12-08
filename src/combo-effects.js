@@ -1,13 +1,3 @@
-/**
- * Combo word and board shake. DOM only. The plan comes from combo-plan.js.
- *
- * Golf and King's Corners are not wired. They have no foundations and no
- * existing multi-card auto-clear, so there is no chain to present. The
- * helpers here are game-agnostic: pass a plan built from a real chain.
- * A board-clear word is only for a chain that already ended in a win.
- * It sits over the win dialog and the win effects. It does not start them,
- * replace them, or delay them.
- */
 
 import { comboPlan } from "./combo-plan.js";
 
@@ -173,7 +163,6 @@ export function presentCombo(plan) {
   publish();
 }
 
-/** Build the plan from the live theme and present it when the chain is long enough. */
 export function offerCombo(count, boardClear) {
   const plan = comboPlan({ count, boardClear: !!boardClear, ...comboContext() });
   if (plan.show) presentCombo(plan);

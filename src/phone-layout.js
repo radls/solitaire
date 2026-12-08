@@ -1,4 +1,3 @@
-/** Phone width, thumb clearance, cascade fan, and touch help copy. */
 
 export function isPhonePortrait() {
   if (typeof window === "undefined") return false;
@@ -10,12 +9,11 @@ export function isTouchDevice() {
   try {
     if (window.matchMedia?.("(pointer: coarse)")?.matches) return true;
   } catch {
-    /* matchMedia can throw in locked-down embeds */
+    // matchMedia can throw in locked-down embeds
   }
   return "ontouchstart" in window;
 }
 
-/** Padding reserved under the board so cards clear the thumb bar, the install hint, and the home indicator. */
 export function layoutBottomInset() {
   if (typeof window === "undefined" || typeof document === "undefined") return 0;
   let inset = 0;
@@ -37,11 +35,6 @@ export function layoutBottomInset() {
   return inset;
 }
 
-/**
- * Visible strip of an overlapped card.
- * Grows from `natural` up to 45% of card height so the column fills `avail`.
- * Shrinks below `natural` when the column would scroll.
- */
 export function fanPeek(natural, cardH, avail, steps) {
   const base = Math.max(1, Math.round(Number(natural) || 1));
   if (!steps || steps <= 0) return base;
@@ -51,7 +44,6 @@ export function fanPeek(natural, cardH, avail, steps) {
   return Math.max(1, fill);
 }
 
-/** First step for which `fits` is true. The last step if none are. */
 export function tightenUntilFit(steps, fits) {
   let last = steps?.[0];
   for (const step of steps || []) {
@@ -61,7 +53,6 @@ export function tightenUntilFit(steps, fits) {
   return last;
 }
 
-/** Largest integer <= start that `fits`, never below `min`. */
 export function shrinkToFit(start, min, fits) {
   const top = Math.round(start);
   const floor = Math.round(min);
@@ -78,11 +69,6 @@ export function shrinkToFit(start, min, fits) {
   return lo;
 }
 
-/**
- * King's Corners card size and the strip of the card underneath.
- * On a narrow window the strip stays readable, and the card shrinks first.
- * FreeCell's overlap is a different layout.
- */
 export function kingsBoardFit({
   width = 0,
   avail = 800,
@@ -136,7 +122,6 @@ export function kingsBoardFit({
   return { cardW, cardH, peek: Math.max(steps > 0 ? 1 : 0, peek) };
 }
 
-/** Grow Klondike's face-up and face-down strips together, capped at 45% of card height. */
 export function growKlondikePeeks({ peekUp, peekDown, cardH, avail, piles }) {
   const baseUp = Math.max(1, Math.round(peekUp));
   const baseDown = Math.max(1, Math.round(peekDown));
@@ -209,13 +194,11 @@ function nowMs() {
   return typeof performance !== "undefined" ? performance.now() : Date.now();
 }
 
-/** A pointer release that opens a dialog. The browser's follow-up click must not dismiss it. */
 export function armSameTapGuard(holder, point, now = nowMs()) {
   if (!holder || point == null || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
   holder.sameTapGuard = { x: point.x, y: point.y, until: now + SAME_TAP_MS };
 }
 
-/** True for one click at the guarded point. That click is consumed. */
 export function sameTapShouldSwallow(holder, point, now = nowMs()) {
   const guard = holder?.sameTapGuard;
   if (!guard || point == null || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return false;

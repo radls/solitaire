@@ -1,5 +1,4 @@
-// Win effects. Desktop 1280×800 and phone 390×844.
-// GITHUB_PAGES=true npx vite build && GITHUB_PAGES=true npx vite preview --host 127.0.0.1 --port 4173 --strictPort
+// BASE=http://127.0.0.1:4173/solitaire/ node e2e/win-effects-verify.mjs
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { dirname, join } from "node:path";
@@ -11,7 +10,6 @@ const MAGENTA = [255, 0, 220];
 const QA_SHOTS = process.env.FRONT_SHOTS || "/workspace/qa/solitaire-v152-evidence";
 mkdirSync(QA_SHOTS, { recursive: true });
 
-/** Read one pixel from an 8-bit RGB or RGBA PNG buffer. */
 function pngPixel(buf, x, y) {
   if (buf[0] !== 0x89 || buf[1] !== 0x50) throw new Error("not a png");
   let off = 8;
@@ -63,11 +61,7 @@ function pngPixel(buf, x, y) {
   return { r: out[i], g: out[i + 1], b: out[i + 2], a: bpp === 4 ? out[i + 3] : 255, width, height };
 }
 
-/**
- * Freeze the live 2d context, paint a magenta square over the card, screenshot
- * the page, and check that pixel. Canvas getImageData alone cannot prove paint
- * order; the composited screenshot can.
- */
+// getImageData cannot prove compositor order, so the check reads the screenshot.
 async function paintOrderOverCard(page) {
   const placed = await page.evaluate((rgb) => {
     const canvas = document.querySelector('canvas[data-testid="win-fx"]');
@@ -90,14 +84,13 @@ async function paintOrderOverCard(page) {
     for (let i = 0; i < img.data.length; i += 4) {
       img.data[i] = rgb[0]; img.data[i + 1] = rgb[1]; img.data[i + 2] = rgb[2]; img.data[i + 3] = 255;
     }
-    // putImageData may also have been silenced; write through the prototype.
+    // The page may replace putImageData, so paint through the prototype.
     CanvasRenderingContext2D.prototype.putImageData.call(ctx, img, px - (size >> 1), py - (size >> 1));
     return { ok: true, cssX, cssY, clientW: canvas.clientWidth, clientH: canvas.clientHeight, pe: getComputedStyle(canvas).pointerEvents };
   }, MAGENTA);
   if (!placed.ok) return placed;
   const buf = await page.screenshot({ type: "png", animations: "disabled" });
   const scale = buf && 1;
-  // map css to screenshot pixels using png width / css layout width
   const peek = pngPixel(buf, 0, 0);
   const sx = Math.round(placed.cssX * (peek.width / placed.clientW));
   const sy = Math.round(placed.cssY * (peek.width / placed.clientW));

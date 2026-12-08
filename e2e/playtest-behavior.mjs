@@ -1,5 +1,3 @@
-// Behavior checks that drive the built app. Chromium only.
-// GITHUB_PAGES=true npm run build && GITHUB_PAGES=true npx vite preview --host 127.0.0.1 --port 4173
 // BASE=http://127.0.0.1:4173/solitaire/ node e2e/playtest-behavior.mjs
 import { chromium } from "playwright-core";
 import { dailySeed, formatDailyLabel } from "../src/daily.js";
@@ -33,8 +31,6 @@ async function openPage(vp = { viewport: { width: 1280, height: 800 } }, init) {
 
 async function ready(page) {
   await page.waitForFunction(() => typeof window.__solitaire?.getState === "function", null, { timeout: 8000 });
-  // The hook appears as soon as a game mounts, which can be mid-deal. Wait
-  // until opening slides have finished so a fallback draw is not dropped.
   await page.waitForFunction(() => {
     const api = window.__solitaire;
     if (typeof api?.getState !== "function") return false;
@@ -54,7 +50,6 @@ function stripClock(raw) {
 
 const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 
-// Draw 1/3: cancel keeps the deal; OK switches and starts at 0 moves.
 for (const [name, vp] of [["desktop", { viewport: { width: 1280, height: 800 } }], ["phone", phone]]) {
   const [ctx, page] = await openPage(vp);
   await page.goto(`${BASE}?game=klondike&seed=12345`);
@@ -100,7 +95,6 @@ for (const [name, vp] of [["desktop", { viewport: { width: 1280, height: 800 } }
   await ctx.close();
 }
 
-// Undo after a win stays closed for FreeCell and King's Corners.
 for (const game of ["freecell", "kings"]) {
   const [ctx, page] = await openPage();
   await page.goto(`${BASE}?game=${game}`);
@@ -152,7 +146,6 @@ for (const game of ["freecell", "kings"]) {
   await ctx.close();
 }
 
-// Golf: a phone tap that ends the round leaves the dialog open. A fail does not credit; a clear does.
 const legacy = {
   played: 9,
   cleared: 3,
@@ -233,7 +226,6 @@ for (const outcome of ["fail", "clear"]) {
   await ctx.close();
 }
 
-// Grok's pick: a casual in-progress game confirms. OK deals today's pick. Resume is only today's pick.
 {
   const [ctx, page] = await openPage();
   await page.goto(BASE);
@@ -249,8 +241,7 @@ for (const outcome of ["fail", "clear"]) {
       const play = list.find((item) => item && item.from && item.to && item.kind !== "draw" && item.type !== "draw");
       if (play) api.move(play.from, play.to);
       else {
-        // The hook always exposes apply(), but Klondike has no apply
-        // implementation, so apply({type:"draw"}) is a no-op there.
+        // Klondike exposes apply, but that call is a no-op, so fall through to draw.
         const applied = api.apply?.({ type: "draw" });
         if (!applied?.ok) api.draw?.();
       }
@@ -368,7 +359,6 @@ for (const outcome of ["fail", "clear"]) {
   await ctx.close();
 }
 
-// Draw 1/3 on an unplayed or in-progress older daily keeps that day's deal.
 {
   const older = yesterday();
   const expectedSeed = dailySeed("klondike", older);

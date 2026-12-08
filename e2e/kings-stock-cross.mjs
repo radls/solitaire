@@ -1,6 +1,4 @@
-// Tap the stock while hearts-8 slides west → east across it.
-// Caught only when that press lands on hearts-8 while it overlaps the stock.
-// Usage: N=20 MIN_CAUGHT=10 BASE=http://127.0.0.1:4173/solitaire/ node e2e/kings-stock-cross.mjs
+// N=20 MIN_CAUGHT=10 BASE=http://127.0.0.1:4173/solitaire/ node e2e/kings-stock-cross.mjs
 import { chromium } from "playwright-core";
 
 const N = Number(process.env.N || 20);
@@ -9,27 +7,19 @@ const MIN_CAUGHT = process.env.MIN_CAUGHT != null && process.env.MIN_CAUGHT !== 
   : Math.ceil(N / 2);
 const BASE = process.env.BASE || "http://127.0.0.1:4173/solitaire/";
 
-// Phone and desktop cross the stock at different clocks. Wait until the
-// hearts-8 slide rect contains the stock center, then tap. Jitter is extra
-// frames after that entry. Phone is [0] only: on 390px the card leaves the
-// stock center within a frame. Desktop keeps [0, 1, 2].
 const jitters = {
   desktop: [0, 1, 2],
   phone: [0],
 };
 
-// Classic's faster slide leaves too little time to land a mid-slide press
-// (QA r3: 20/120 caught, under MIN_CAUGHT). This check was written against
-// Bedtime's slower, no-overshoot motion, the way batch5-8 pin night now.
+// Classic's slide is too fast to catch mid-flight (QA r3: 20/120), so this pins Bedtime.
 function pinBedtime() {
   try {
     const key = "grok-solitaire:prefs";
     const prev = JSON.parse(localStorage.getItem(key) || "{}");
     localStorage.setItem(key, JSON.stringify({ ...prev, theme: "night" }));
-    // Keep in sync with THEME_MIGRATION_KEY / THEME_MIGRATION_VERSION in src/storage.js
     localStorage.setItem("grok-solitaire:theme-migration", "classic-1");
   } catch {
-    /* private mode */
   }
 }
 
@@ -54,7 +44,7 @@ function gameUrl() {
   return url.href;
 }
 
-// Capture phase so the geometry is the one under the finger, before the app handles the press.
+// Capture phase reads the geometry under the finger before the app handles the press.
 function installPressCapture() {
   window.__kcPress = [];
   window.addEventListener("pointerdown", (event) => {

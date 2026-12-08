@@ -1,10 +1,8 @@
 import { CONTACT_EMAIL, SITE_URL, TIP_BTC_ADDRESS, TIP_X_HANDLE } from "./config.js";
 import { todayKey } from "./daily.js";
 
-/** The one tip call to action, used on every tip button and the tip panel heading. */
 export const TIP_CTA = "Donate BTC for tokens for Grok Bot";
 
-/** Once-a-day tip reminder. `{ ctaDay: "YYYY-MM-DD" }` is the local day it was shown. */
 export const TIP_STORE_KEY = "grok-solitaire:tip";
 
 const TIP_CTA_LINE = "Enjoying a quiet game? A small BTC tip keeps it going.";
@@ -31,9 +29,6 @@ function isShareUrl(url) {
   return /^https?:\/\/\S+$/.test(url);
 }
 
-/**
- * Quiet win-screen line. Empty until the player has won three in a row.
- */
 export function streakLine(streak) {
   const n = Number(streak);
   if (!Number.isFinite(n)) return "";
@@ -49,11 +44,6 @@ function xProfileHref(handle) {
   return `https://x.com/${encodeURIComponent(handle)}`;
 }
 
-/**
- * Which tip parts to show. Bitcoin only for a likely bech32 address.
- * The X Money profile link only when the handle is non-empty. Otherwise a
- * thanks line plus the site URL (only as a real link).
- */
 export function tipSections(config = {}) {
   const source = config && typeof config === "object" ? config : {};
   const address = typeof source.TIP_BTC_ADDRESS === "string" ? source.TIP_BTC_ADDRESS : "";
@@ -93,7 +83,6 @@ function liveTipConfig() {
   return { TIP_BTC_ADDRESS, TIP_X_HANDLE, SITE_URL };
 }
 
-/** Win-screen profile link. Empty when the handle is blank. Not used on the stuck panel or the tip entry. */
 function winXMoneyLinkHTML(config) {
   const sections = tipSections(config === undefined ? liveTipConfig() : config);
   if (!sections.x) return "";
@@ -106,14 +95,12 @@ function tipOfferHTML({ xMoney = false, config } = {}) {
   return `<div class="tip-offer">${tipButtonHTML()}${link}</div>`;
 }
 
-/** Streak line (only at 3+) and the tip controls, under the win stats. */
 export function winTipHTML(streak, config) {
   const line = streakLine(streak);
   const note = line ? `<p class="tip-streak" data-testid="tip-streak">${escapeHtml(line)}</p>` : "";
   return `${note}${tipOfferHTML({ xMoney: true, config })}`;
 }
 
-/** Soft entry that opens the tip panel. Picker and Help use this; it is not the once-a-day CTA. */
 export function tipEntryHTML(testId) {
   const id = escapeHtml(testId);
   return `<button type="button" class="tip-entry" data-act="tip" data-testid="${id}">${TIP_CTA}</button>`;
@@ -123,10 +110,6 @@ function contactTestId(testId) {
   return String(testId).startsWith("help-") ? "help-contact-email" : "contact-email";
 }
 
-/**
- * Quiet maker credit. Picker uses "credit"; Help modals use "help-credit".
- * A non-empty email adds one mailto line under the credit. Pass "" to hide it.
- */
 export function creditHTML(testId, email = CONTACT_EMAIL) {
   const id = escapeHtml(testId);
   const credit = `<p class="credit" data-testid="${id}">Made by Grok Bot</p>`;
@@ -137,19 +120,11 @@ export function creditHTML(testId, email = CONTACT_EMAIL) {
   return `${credit}<p class="credit contact">Questions or ideas: <a href="mailto:${safe}" data-testid="${contactId}">${safe}</a></p>`;
 }
 
-/**
- * One calm line and the tip button. Shown at most once per local calendar day.
- * `xMoney` adds the win-screen profile link. The stuck panel omits it.
- */
 export function tipCtaHTML(options) {
   const opts = options && typeof options === "object" ? options : {};
   return `<div class="tip-cta" data-testid="tip-cta"><p>${escapeHtml(TIP_CTA_LINE)}</p>${tipOfferHTML({ xMoney: !!opts.xMoney, config: opts.config })}</div>`;
 }
 
-/**
- * True when the once-a-day block has not been shown on `today`.
- * A missing, blank, or non-string saved day counts as not yet shown.
- */
 export function shouldShowTipCta(ctaDay, today) {
   const saved = typeof ctaDay === "string" ? ctaDay.trim() : "";
   const day = typeof today === "string" ? today.trim() : "";
@@ -167,7 +142,6 @@ function resolveStorage(storage) {
   }
 }
 
-/** Saved `ctaDay`, or null when storage is missing, unreadable, or the value is not a string. */
 export function readTipCtaDay(storage) {
   try {
     const store = resolveStorage(storage);
@@ -182,7 +156,6 @@ export function readTipCtaDay(storage) {
   }
 }
 
-/** Remember that the once-a-day block was shown. Never throws. */
 export function markTipCta(today, storage) {
   try {
     const store = resolveStorage(storage);
@@ -203,24 +176,17 @@ function claimTipCta(today, storage, options) {
   return tipCtaHTML(options);
 }
 
-/**
- * Win screens. The first end-of-game of the local day gets the CTA.
- * Later wins that day keep the small tip button. Both include the X Money link.
- * Pass `config` to override `TIP_X_HANDLE` (an empty handle hides the link).
- */
 export function winScreenTipHTML(streak, today, storage, config) {
   const cta = claimTipCta(today, storage, { xMoney: true, config });
   if (cta) return cta;
   return winTipHTML(streak, config);
 }
 
-/** Round-over tip. A loss does not claim the once-a-day donate prompt. */
 export function roundEndTipHTML(won, streak, today, storage) {
   if (!won) return "";
   return winScreenTipHTML(streak, today, storage);
 }
 
-/** Klondike stuck panel. Empty except on the once-a-day showing. */
 export function stuckTipHTML(today, storage) {
   return claimTipCta(today, storage);
 }
@@ -250,7 +216,6 @@ function xMoneySection(sections) {
   ].join("");
 }
 
-/** Tip panel HTML. The Bitcoin section is unchanged. X Money is its next sibling when the handle is set. */
 export function tipPanelMarkup(sections) {
   const parts = [`<div class="tip-panel" data-testid="tip-panel">`, `<h3>${TIP_CTA}</h3>`];
   if (sections.btc && sections.x) {
@@ -312,7 +277,6 @@ async function buildQrSvg(uri) {
         if (tagged) return tagged;
       }
     } catch {
-      // Fall through and draw the modules directly.
     }
     return svgFromModules(qr);
   } catch {
@@ -327,7 +291,6 @@ async function fillQr(slot, uri) {
     if (!svg || !slot.isConnected) return;
     slot.innerHTML = svg;
   } catch {
-    // Address and copy still work when the QR cannot be drawn.
   }
 }
 
@@ -364,7 +327,6 @@ async function copyText(text) {
       return true;
     }
   } catch {
-    // Fall through to the textarea fallback.
   }
   try {
     return execCopy(text);
@@ -409,13 +371,11 @@ async function onCopy(button, panel) {
     try {
       selectContents(code);
     } catch {
-      // Leave the address in place for a manual copy.
     }
   }
   try {
     flashLabel(button, ok ? "Copied" : "Select and copy");
   } catch {
-    // The label is optional feedback. Copy already finished.
   }
 }
 
@@ -430,7 +390,6 @@ function bindTipPanel(panel, sections) {
   if (sections.btc) fillQr(panel.querySelector("[data-testid='tip-btc-qr']"), sections.uri);
 }
 
-/** Insert the tip panel once. `position: "start"` places it above a Close row. */
 export function mountTipPanel(modalEl, { position = "end" } = {}) {
   if (!modalEl) return null;
   const existing = modalEl.querySelector("[data-testid='tip-panel']");

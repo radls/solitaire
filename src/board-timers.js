@@ -1,4 +1,3 @@
-/** Clear the column/foundation glow. A board that has been left does not paint. */
 export function scheduleGlowClear(session, paint, delay = 1800) {
   if (session.glowTimer) clearTimeout(session.glowTimer);
   session.glowTimer = setTimeout(() => {
@@ -8,7 +7,6 @@ export function scheduleGlowClear(session, paint, delay = 1800) {
   }, delay);
 }
 
-/** Stop a pending glow paint. Called when the board is unmounted. */
 export function stopBoardPaint(session) {
   session.alive = false;
   if (session.glowTimer) clearTimeout(session.glowTimer);

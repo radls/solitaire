@@ -1,5 +1,4 @@
-// Game history screen. Desktop 1280×800 and phone 390×844.
-// GITHUB_PAGES=true npm run build && GITHUB_PAGES=true npx vite preview --host 127.0.0.1 --port 4173 --strictPort
+// BASE=http://127.0.0.1:4173/solitaire/ node e2e/history-verify.mjs
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
 
@@ -65,8 +64,6 @@ async function closeOverlay(page) {
   const overlay = page.locator("#overlay");
   if (await overlay.isVisible().catch(() => false)) {
     const close = overlay.locator("[data-act='close']").first();
-    // Klondike's win panel has Play again and no Close. Escape dismisses it
-    // and leaves the finished deal in place.
     if (await close.isVisible().catch(() => false)) await close.click();
     else await page.keyboard.press("Escape");
     await page.waitForFunction(() => document.getElementById("overlay")?.hidden === true);
@@ -720,8 +717,6 @@ async function runViewport(P) {
     });
     ok(`${P} saved Kings game still resumes after clear`, resumed.id === parked.id && resumed.moves === parked.moves && resumed.stock === parked.stock && resumed.waste === parked.waste, JSON.stringify({ parked, resumed }));
     await home(page);
-    // Kings is still in progress, so a reload would resume it. Park a 0-move
-    // Klondike deal so the next reload lands on the picker, same as leaving history.
     await openGame(page, "klondike", touch);
     await home(page);
 
@@ -782,7 +777,6 @@ function seedEntry(partial) {
   };
 }
 
-/** Three wins with different move counts, plus losses that used fewer moves. */
 const LEAST_SEED = [
   seedEntry({ id: "win-kl-100", at: "2026-06-15T16:00:00.000Z", game: "klondike", variant: "draw1", won: true, moves: 100, timeMs: 180000 }),
   seedEntry({ id: "win-kl-42", at: "2026-06-15T18:00:00.000Z", game: "klondike", variant: "draw1", won: true, moves: 42, timeMs: 90000 }),

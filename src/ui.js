@@ -175,7 +175,6 @@ export function mount(options = {}) {
   if (wantPick) {
     const casual = slots0.casual?.state && !slots0.casual.state.won ? slots0.casual : null;
     const plan = pickOpenPlan(casual?.state ?? null, today, openRules);
-    // Resume only today's unfinished pick. Another in-progress save confirms first.
     if ((plan === "resume" || plan === "confirm") && casual) {
       adopt(casual);
       bootPickConfirm = plan === "confirm";
@@ -1223,7 +1222,6 @@ export function mount(options = {}) {
   }
 
   function onPointerDown(event) {
-    // A press on the stock is a draw, even while a card slides out of (or past) it.
     const picked = slides.pickAt(event.clientX, event.clientY);
     const stockHit = stockPress(event.clientX, event.clientY, picked);
     const moving = stockHit ? null : picked;
@@ -1384,8 +1382,6 @@ export function mount(options = {}) {
     }
     if (session.state) persist();
   });
-  // Save the frozen elapsed time when the page goes away (reload, close, app switch).
-  // A newer save from another instance is adopted instead of overwritten.
   listen(window, "pagehide", () => {
     if (session.state || sync.isStale()) persist();
   });

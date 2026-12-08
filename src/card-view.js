@@ -99,7 +99,6 @@ let settleTilt = 0;
 let flipBatch = [];
 let flipQueued = false;
 
-/** Remember cards dropped this gesture so the next render can play the settle. */
 export function armCardSettle(ids, tiltDeg = 0) {
   settleIds.clear();
   for (const id of ids || []) if (id) settleIds.add(id);
@@ -125,7 +124,7 @@ function queueTurning(el) {
     flipQueued = false;
     const batch = flipBatch;
     flipBatch = [];
-    // A deal or undo turns many cards at once. Only a real reveal (1–3) flips.
+// A deal or undo flips many cards at once; only a reveal of 1–3 cards animates.
     if (batch.length > 3) {
       for (const node of batch) clearTurning(node);
     }
@@ -136,17 +135,15 @@ function prefersReducedMotion() {
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** A CSS time token in ms. The build minifies `680ms` to `.68s`, so units matter. */
+// Vite minifies 680ms to .68s, so both units are parsed.
 export function cssTimeMs(raw, fallback) {
   const match = /^(-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(ms|s)?$/.exec(String(raw ?? "").trim().toLowerCase());
   if (!match) return fallback;
   const value = Number(match[1]) * (match[2] === "s" ? 1000 : 1);
-  // A negative or non-finite time means no usable duration.
   return Number.isFinite(value) && value >= 0 ? value : fallback;
 }
 
-// animationend does not fire when the flip animation is suppressed. A timeout
-// still clears the flag if the event never arrives.
+// animationend does not fire when the flip animation is suppressed.
 function armFlip(el) {
   el.classList.add("is-turning");
   el.dataset.turning = "1";

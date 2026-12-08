@@ -1,8 +1,3 @@
-/**
- * Win celebration plan.
- * Reduced motion keeps a still glow and does not move cards.
- * Bedtime is slower, shorter, and dimmer.
- */
 export function winCelebration({ reduce = false, bedtime = false } = {}) {
   if (reduce) return { cascade: 0, glow: true, ms: 0, dim: !!bedtime };
   if (bedtime) return { cascade: 7, glow: true, ms: 2800, dim: true };

@@ -1,5 +1,4 @@
-// Batch 8 browser check: cards slide instead of snapping.
-// GITHUB_PAGES=true npm run build && GITHUB_PAGES=true npx vite preview --host 127.0.0.1 --port 4173 --strictPort
+// GITHUB_PAGES=true npm run build && GITHUB_PAGES=true npx vite preview --host 127.0.0.1 --port 4173 --strictPort && node e2e/batch8-verify.mjs
 import { mkdirSync, writeFileSync } from "node:fs";
 import { deflateSync, inflateSync } from "node:zlib";
 import { chromium, devices, webkit } from "playwright-core";
@@ -268,20 +267,17 @@ async function sampleSlide(page, id) {
       anim.currentTime = 0;
       first = card.getBoundingClientRect();
     } catch {
-      /* no seek */
     }
     const target = Math.min(110, Math.max(50, dur * 0.42));
     try {
       anim.pause();
       anim.currentTime = target;
     } catch {
-      /* keep the natural time */
     }
     const visual = card.getBoundingClientRect();
     try {
       anim.cancel();
     } catch {
-      /* already gone */
     }
     host.style.transform = "none";
     const end = card.getBoundingClientRect();
@@ -524,7 +520,6 @@ async function runEngine(name, browser, contextOptions, { shots = false } = {}) 
   await page.waitForTimeout(40);
   await layoutKlondike(page, { tableau: [{ index: 0, suit: "spades", rank: 13 }] });
   const daySlide = await moveAndSample(page, { zone: "tableau", index: 0, count: 1 }, { zone: "tableau", index: 5 }, "spades-13");
-  // Fraction of the path still ahead at the sample time, and how far frame 0 sits from the real start.
   const frac = (s) => {
     const full = Math.hypot(s.start.x - s.sample.endX, s.start.y - s.sample.endY);
     const left = Math.hypot(s.sample.x - s.sample.endX, s.sample.y - s.sample.endY);
@@ -591,8 +586,6 @@ async function runEngine(name, browser, contextOptions, { shots = false } = {}) 
   const tapPage = await tapCtx.newPage();
   await boot(tapPage);
   await openGame(tapPage, "klondike");
-  // These press-during-slide checks were written against Bedtime's slower,
-  // no-overshoot motion, which was the default when they landed.
   if ((await tapPage.evaluate(() => document.documentElement.dataset.theme)) !== "night") {
     await tapPage.click("#btn-theme");
     await tapPage.waitForTimeout(80);
@@ -638,7 +631,6 @@ async function runEngine(name, browser, contextOptions, { shots = false } = {}) 
   const glideState = await domMatches(tapPage);
   ok(name, "drag-drop ends matched to state", glideState.ok, JSON.stringify(glideState));
 
-  // A drag that starts while the card is still sliding must still land.
   const race = [];
   for (const wait of [0, 0, 10, 30, 50, 70, 90, 120, 160, 220]) {
     await tapPage.goto(BASE + "?game=klondike&seed=12345");
@@ -666,12 +658,6 @@ async function runEngine(name, browser, contextOptions, { shots = false } = {}) 
   const lost = race.filter((r) => !r.landed);
   ok(name, "a drag started mid-slide still lands", lost.length === 0, JSON.stringify(lost.length ? race : { tries: race.length }));
 
-  // A press on a card in a column the slide crosses must never grab the sliding
-  // card unless the card was actually over that point within the aim window
-  // (100 ms back, plus a frame of slack for the timer's frame-quantized log;
-  // the live box at the press itself is logged by a capture listener).
-  // Presses at the start column (4) are not checked: it is claimed by design.
-  // A 1 ms timer logs the card's live box so the oracle does not depend on rAF.
   const cross = [];
   for (const wait of [0, 2, 20, 40, 60, 100, 150, 200, 260]) {
     for (const col of [1, 2, 3]) {
@@ -701,7 +687,7 @@ async function runEngine(name, browser, contextOptions, { shots = false } = {}) 
         window.addEventListener("pointerdown", (e) => {
           if (!e.target.closest?.("#table")) return;
           window.__pressT = performance.now();
-          const r2 = el()?.getBoundingClientRect(); // the live box this press hit-tests against
+          const r2 = el()?.getBoundingClientRect();
           if (r2) log.push({ t: window.__pressT, x: r2.x, y: r2.y, w: r2.width, h: r2.height });
         }, { capture: true });
         return { id, x: r.x + r.width / 2, y: r.y + r.height * 0.85, target: top.dataset.id };
@@ -800,7 +786,7 @@ async function runEngine(name, browser, contextOptions, { shots = false } = {}) 
       : game === "golf"
         ? { card: `#table .card[data-id="${primed.dragId}"]`, drop: `[data-drop="waste"]` }
         : { card: `#table .card[data-id="${primed.dragId}"]`, drop: `[data-drop="side:3"]` };
-    await tapPage.waitForTimeout(300); // let the sampled move finish so the drag starts from rest
+    await tapPage.waitForTimeout(300);
     const g = await dragOnto(tapPage, dragSel.card, dragSel.drop);
     const gSlide = g ? await sampleSlide(tapPage, g.id) : { missing: true };
     ok(

@@ -1,4 +1,3 @@
-/** DOM selector for the card a hint is pointing at. Waste moves use only the top card. */
 export function hintFromSelector(move) {
   if (!move?.from) return null;
   if (move.kind === "draw" || move.type === "draw" || move.from.zone === "stock") {

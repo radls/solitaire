@@ -48,7 +48,6 @@ export function save(data) {
   try {
     localStorage.setItem(KEY, JSON.stringify(data));
   } catch {
-    /* quota / private mode */
   }
 }
 
@@ -107,7 +106,6 @@ export function saveFreeCell(data) {
       }),
     );
   } catch {
-    /* quota / private mode */
   }
 }
 
@@ -156,7 +154,6 @@ export function saveGolf(data) {
       }),
     );
   } catch {
-    /* quota / private mode */
   }
 }
 
@@ -215,7 +212,6 @@ export function saveKings(data) {
       }),
     );
   } catch {
-    /* quota / private mode */
   }
 }
 
@@ -241,11 +237,9 @@ function migrateThemePrefs() {
         }
       }
     } catch {
-      /* corrupt prefs / quota */
     }
     localStorage.setItem(THEME_MIGRATION_KEY, THEME_MIGRATION_VERSION);
   } catch {
-    /* quota / private mode */
   }
 }
 
@@ -297,7 +291,6 @@ export function markPickDone(date) {
   try {
     localStorage.setItem(PICK_KEY, JSON.stringify(done));
   } catch {
-    /* quota / private mode */
   }
 }
 
@@ -313,6 +306,5 @@ export function savePrefs(partial) {
     if (installHint) stored.installHint = installHint;
     localStorage.setItem(PREFS_KEY, JSON.stringify(stored));
   } catch {
-    /* quota / private mode */
   }
 }

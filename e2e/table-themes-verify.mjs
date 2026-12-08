@@ -1,5 +1,4 @@
-// Table themes v1.3.0. Desktop 1280×800 and phone 390×844.
-// GITHUB_PAGES=true npx vite build && GITHUB_PAGES=true npx vite preview --host 127.0.0.1 --port 4173 --strictPort
+// BASE=http://127.0.0.1:4173/solitaire/ node e2e/table-themes-verify.mjs
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,7 +36,6 @@ const ok = (name, cond, note = "") => {
 async function contextWith(store, viewport) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   await ctx.addInitScript((data) => {
-    // Only seed once per tab so a reload can keep the app's own writes.
     if (sessionStorage.getItem("sol-table-init")) return;
     sessionStorage.setItem("sol-table-init", "1");
     for (const [key, value] of Object.entries(data)) localStorage.setItem(key, value);
@@ -89,7 +87,6 @@ for (const id of IDS) {
   }
 }
 
-// Settings row evidence at both viewports, then pin persistence, note, reduced motion.
 for (const vp of VPS) {
   const [ctx, page] = await contextWith(
     {

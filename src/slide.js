@@ -1,19 +1,9 @@
-/**
- * FLIP slides for cards that change piles.
- * The translate lives on a wrapper outside `.card` so Batch 7's flipper
- * (the direct preserve-3d child of the perspective card) still turns.
- * Transforms are cleared when the slide ends.
- */
 
+// The slide translate sits outside .card so a transform cannot flatten the preserve-3d flip.
 export const MOVE_PX = 1.5;
 export const WASTE_NUDGE_PX = 8;
 
-/**
- * The element a press at (x, y) should act on when it falls inside the stock slot:
- * the stock's top card, or the slot itself. A card sliding out of the stock sits on
- * top of it (and pickAt finds it there), but a press on the stock is always a draw.
- * Returns null when the press is not on the stock, or when the picked card is a stock card.
- */
+// A card sliding off the stock covers it, but a press on the stock is always a draw.
 export function stockPress(x, y, picked, doc = typeof document === "undefined" ? null : document) {
   const slot = doc?.querySelector?.('[data-drop="stock"]');
   if (!slot) return null;
@@ -40,13 +30,6 @@ export function slideDelta(from, to) {
   };
 }
 
-/**
- * deal — new card flies from the stock
- * move — zone or pile changed, or the drag ghost is the origin
- * nudge — waste fan shifts sideways
- * still — same pile, ignore peek reflow
- * appear — a buried card revealed in place
- */
 export function classifySlide({ prev, next, delta, fromGhost = false, deal = false }) {
   const dist = Math.hypot(delta?.dx || 0, delta?.dy || 0);
   if (!prev) {
@@ -119,7 +102,6 @@ function readProfile(fast, instant) {
     const named = style.getPropertyValue("--slide-ease").trim();
     if (named) ease = named;
   } catch {
-    /* keep classic defaults when computed style is unavailable */
   }
   return profileFromTokens({ reduced: prefersReduced(), fast, instant, ms, fastMs, gentle, ease });
 }
@@ -198,7 +180,6 @@ function clearHostMotion(host) {
     try {
       anim.cancel();
     } catch {
-      /* already gone */
     }
   });
 }
@@ -272,7 +253,6 @@ const NAMED_EASE = {
   "ease-in-out": [0.42, 0, 0.58, 1],
 };
 
-/** Progress (may exceed 1 for overshoot) of a CSS easing at linear time p in [0, 1]. */
 export function easeAt(ease, p) {
   if (p <= 0) return 0;
   if (p >= 1) return 1;
@@ -290,7 +270,6 @@ export function easeAt(ease, p) {
   return bez(y1, y2, (lo + hi) / 2);
 }
 
-/** Top-left of a sliding card `elapsed` ms into its motion (before 0: start box). */
 export function slideBoxAt(b, ease, ms, elapsed) {
   const k = ms > 0 ? easeAt(ease, elapsed / ms) : 1;
   return { left: b.x0 + (b.x1 - b.x0) * k, top: b.y0 + (b.y1 - b.y0) * k };
@@ -306,16 +285,10 @@ export function createSlides() {
   let flags = { fast: false, deal: false, instant: false };
   let activeRun = 0;
 
-  // A press is aimed at where the eye last saw a moving card, which trails the
-  // live position (and in WebKit, stalled frames can let the slide finish before
-  // the press is handled). The slide path is a pure function of time, so a press
-  // claims a card if it falls inside the card's box at any moment in the last
-  // AIM_LAG_MS of its motion, or in its start box until AIM_LAG_MS after the
-  // slide ends. Nothing depends on which frames were painted.
+// WebKit can deliver the press after the slide clock has finished, so aim over the last AIM_LAG_MS.
   const AIM_LAG_MS = 100;
   let flight = { motionT: null, anim: null, ms: 0, ease: "linear", boxes: [] };
 
-  /** Ms into the current/last slide by the animation's own clock; < 0 before it moves. */
   function elapsed(f, now) {
     const t = f.anim?.currentTime;
     if (typeof t === "number" && f.anim.playState === "running") return t;
@@ -334,8 +307,7 @@ export function createSlides() {
     for (let i = f.boxes.length - 1; i >= 0; i--) {
       const b = f.boxes[i];
       if (!b.card?.isConnected) continue;
-      // The start box counts for the whole slide: if frames stall (WebKit), the
-      // card can still be painted there while its clock has run on.
+// WebKit can still be painting the start box after the slide clock has moved on.
       for (let back = 0; back <= AIM_LAG_MS + 8; back += 8) {
         const box = back > AIM_LAG_MS ? slideBoxAt(b, f.ease, f.ms, -1) : slideBoxAt(b, f.ease, f.ms, at - back);
         if (x >= box.left && x <= box.left + b.w && y >= box.top && y <= box.top + b.h) return b.card;
@@ -346,7 +318,6 @@ export function createSlides() {
 
   function settle(run) {
     if (run !== activeRun) return;
-    // Ended before motion began: the aim window closes AIM_LAG_MS from now.
     if (flight.motionT == null && !flight.anim) flight.motionT = performance.now() - flight.ms;
     for (const job of jobs) {
       clearHostMotion(job.host);
@@ -367,7 +338,6 @@ export function createSlides() {
       try {
         job.anim?.finish();
       } catch {
-        /* detached node */
       }
     }
     settle(run);
@@ -467,7 +437,6 @@ export function createSlides() {
       const now = card.getBoundingClientRect();
       const prev = from.get(id) || null;
       const next = { zone: card.dataset.zone || "", index: card.dataset.index ?? "" };
-      // Cards that were under the stock (a draw of more than the visible top) spawn from that slot.
       const fromStock = !prev && (deal || next.zone === "waste");
       const source = prev || (fromStock && origin ? { x: origin.x, y: origin.y, zone: "", index: "" } : null);
       if (!source) continue;

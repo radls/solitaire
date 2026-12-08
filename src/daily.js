@@ -2,7 +2,6 @@ import { elapsed } from "./game/clock.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** Local calendar day, `YYYY-MM-DD`. */
 export function todayKey(date = new Date()) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -21,10 +20,7 @@ function yesterdayKey(key) {
   return `${y}-${m}-${d}`;
 }
 
-/**
- * Stable uint32 from FNV-1a over `${game}:${key}`.
- * Same day and game hash to the same seed on every device.
- */
+// FNV-1a 32-bit over game:key, so one calendar day is one seed on every device.
 export function dailySeed(game, key) {
   const text = `${game}:${key}`;
   let hash = 0x811c9dc5;
@@ -35,16 +31,11 @@ export function dailySeed(game, key) {
   return hash >>> 0;
 }
 
-/** Microsoft FreeCell deal number for this day, 1..32000. */
+// Microsoft FreeCell deal numbers run from 1 to 32000.
 export function dailyFreeCellDeal(key) {
   return (dailySeed("freecell", key) % 32000) + 1;
 }
 
-/**
- * Next daily streak after finishing the deal for `key`.
- * Same day is a no-op. Yesterday continues the streak. Any gap starts at 1.
- * Does not mutate `stats`.
- */
 export function nextDailyStreak(stats, key) {
   const streak = Number(stats?.dailyStreak) || 0;
   const best = Number(stats?.dailyBest) || 0;
@@ -60,11 +51,6 @@ export function nextDailyStreak(stats, key) {
   };
 }
 
-/**
- * Record today's daily only when `credited` is a real win or a Golf clear.
- * A stuck, lost, or unfinished deal does not touch the streak. Same day is a no-op.
- * Mutates `stats`. Returns true when a field changes.
- */
 export function creditDailyWin(stats, state, credited, key = todayKey()) {
   if (!credited || !stats) return false;
   const day = state?.daily;
@@ -80,11 +66,6 @@ export function creditDailyWin(stats, state, credited, key = todayKey()) {
   return changed;
 }
 
-/**
- * How to open a game when the player asked for today's daily.
- * `resume` keeps today's unfinished daily. `confirm` asks before abandoning
- * another in-progress deal. `deal` starts today's daily immediately.
- */
 export function dailyOpenPlan(state, key, { isFinished, needsConfirm }) {
   const finished = !state || isFinished(state);
   if (!finished && state.daily === key) return "resume";
@@ -92,7 +73,6 @@ export function dailyOpenPlan(state, key, { isFinished, needsConfirm }) {
   return "deal";
 }
 
-/** `Daily · Oct 9` from a `YYYY-MM-DD` key. */
 export function formatDailyLabel(key) {
   const parts = String(key ?? "").split("-");
   const month = MONTHS[(Number(parts[1]) || 1) - 1] || "";
@@ -105,7 +85,6 @@ export function seedStatusText(state, fallback = "") {
   return fallback;
 }
 
-/** Hours until local midnight, rounded up, at least 1. */
 export function tomorrowDealText(now = new Date()) {
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
   const hours = Math.max(1, Math.ceil((end.getTime() - now.getTime()) / 3_600_000));
@@ -131,7 +110,6 @@ export const PICKER_BLURBS = {
 
 export const KINGS_BUILD_STATUS = "Build down in alternating colors. Kings belong in the corners.";
 
-/** Golf win count. The picker and the round dialog share this wording. */
 export function golfClearedLabel(count) {
   return `Cleared ${Number(count) || 0}`;
 }
@@ -163,7 +141,6 @@ function formatClock(ms) {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-/** Elapsed time frozen at save. A deal that never started is 0. */
 export function frozenElapsedMs(state, savedAt, historyLength = 0) {
   if (!state?.startedAt) return 0;
   if (state.moves === 0 && !(historyLength > 0) && !state.won && !state.over) return 0;
@@ -171,11 +148,6 @@ export function frozenElapsedMs(state, savedAt, historyLength = 0) {
   return elapsed(state, at);
 }
 
-/**
- * Streak shown on the Today button.
- * 0 when there is none, or when `dailyLast` is older than yesterday (the streak has lapsed).
- * A finish today or yesterday keeps the stored streak.
- */
 function buttonStreak(stats, key) {
   const streak = Number(stats?.dailyStreak) || 0;
   if (streak < 1) return 0;
@@ -185,7 +157,6 @@ function buttonStreak(stats, key) {
   return 0;
 }
 
-/** Picker daily button. The streak is always shown, including 0. */
 export function dailyButtonLabel(stats, key) {
   const done = stats?.dailyLast === key;
   const base = done ? "Done today ✓" : "Today's deal";
@@ -208,12 +179,6 @@ export function canResume(state) {
 
 const START_GAMES = new Set(["klondike", "freecell", "golf", "kings"]);
 
-/**
- * Where a cold load with no game URL params should land.
- * Resume `prefs.lastGame` only when `saves[game]` is an in-progress board
- * with at least one move. Otherwise the Games picker.
- * `saves` maps a game id to its saved state, or null.
- */
 export function startupTarget(prefs, saves) {
   const game = prefs && typeof prefs === "object" ? prefs.lastGame : null;
   if (!START_GAMES.has(game)) return "picker";

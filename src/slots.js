@@ -1,4 +1,3 @@
-/** Casual game and daily deal, stored side by side. */
 
 export function isDailyBoard(state) {
   return !!(state && state.daily && !state.pick);
@@ -26,11 +25,6 @@ export function takeSlots(record, { nested = false } = {}) {
   return { casual, daily, active };
 }
 
-/**
- * Write the live board into the slot it belongs to.
- * `dropCasual` drops a finished casual board (Klondike clears a won save).
- * A finished daily stays, so the same day can be shown again.
- */
 export function placeBoard(slots, state, history, savedAt, { dropCasual, cardBack } = {}) {
   const next = {
     casual: slots?.casual ?? null,
@@ -76,18 +70,12 @@ export function flattenSlots(slots, { nested = false, stats, extra = {} } = {}) 
   };
 }
 
-/**
- * Opening today's daily looks only at the daily slot.
- * `resume` is today's unfinished daily. `done` is today's finished daily.
- * Anything else is `deal`. The casual game is not part of this choice.
- */
 export function dailyAlongsidePlan(dailyState, key, isFinished) {
   if (dailyState && dailyState.daily === key && !isFinished(dailyState)) return "resume";
   if (dailyState && dailyState.daily === key && isFinished(dailyState)) return "done";
   return "deal";
 }
 
-/** Abandoning a casual game resets the win streak. A daily never does. */
 export function abandonsStreak(state, { toDaily = false } = {}) {
   if (toDaily) return false;
   if (!state || isDailyBoard(state)) return false;

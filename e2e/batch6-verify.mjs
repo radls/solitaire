@@ -1,5 +1,4 @@
-// Batch 6 browser check. Desktop 1280×800 and iPhone 390×844.
-// GITHUB_PAGES=true npm run build && GITHUB_PAGES=true npx vite preview --host 127.0.0.1 --port 4173
+// GITHUB_PAGES=true npm run build && GITHUB_PAGES=true npx vite preview --host 127.0.0.1 --port 4173 && node e2e/batch6-verify.mjs
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
 

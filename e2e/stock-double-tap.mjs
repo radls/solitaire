@@ -1,5 +1,4 @@
-// Tap the stock twice, the 2nd tap d ms after the 1st (while the 1st draw's card slides out of the stock).
-// Expect two draws: historyLength +2. Usage: GAMES=kings,golf,klondike N=... node stock-double-tap.mjs
+// GAMES=kings,golf,klondike N=20 node e2e/stock-double-tap.mjs
 import { chromium } from "playwright-core";
 let b;
 try {

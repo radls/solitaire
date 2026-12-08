@@ -1,5 +1,3 @@
-// Batch 5 #3: every random deal must open with at least one legal move.
-// Run: node scripts/verify-no-dead-deals.mjs [N]
 import * as K from "../src/game/klondike.js";
 import * as F from "../src/game/freecell.js";
 import * as G from "../src/game/golf.js";

@@ -223,8 +223,6 @@ describe("sheen and tilt permission", () => {
     expect(env.calls()).toBe(0);
 
     const button = { closest: (sel) => (sel === "[data-testid='tilt-sheen']" ? button : null) };
-    // Pref is on but the listener is waiting for a gesture, so Help shows on
-    // and a press turns it off without prompting.
     await click({ target: button, preventDefault() {} });
     expect(env.calls()).toBe(0);
     expect(isTiltListening()).toBe(false);
@@ -247,7 +245,7 @@ describe("sheen and tilt permission", () => {
   it("does not listen on load in Chromium when requestPermission exists and the pref is on", async () => {
     memoryStorage();
     savePrefs({ tiltSheen: true });
-    // Chrome 157 exposes DeviceOrientationEvent.requestPermission, including on desktop.
+    // Chrome exposes DeviceOrientationEvent.requestPermission on desktop too.
     const env = fakeEnv({ ios: true, tiltWanted: true });
     bootCardMotion({
       window: env.win,

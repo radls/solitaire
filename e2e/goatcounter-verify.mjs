@@ -1,10 +1,4 @@
-// Path-only GoatCounter pixel check. Serve a GITHUB_PAGES build of dist/
-// on a host-agnostic static server (Vite preview rejects mapped Host).
-// Example:
-//   python3 -m http.server 4179 --bind 127.0.0.1 --directory /tmp/gc-preview
-//   PIXEL_BASE_LOCAL=http://127.0.0.1:4179/solitaire/ \
-//   PIXEL_BASE_MAP=http://radls.github.io:4179/solitaire/ \
-//   node e2e/goatcounter-verify.mjs
+// PIXEL_BASE_LOCAL=http://127.0.0.1:4179/solitaire/ PIXEL_BASE_MAP=http://radls.github.io:4179/solitaire/ node e2e/goatcounter-verify.mjs
 import { chromium } from "playwright-core";
 
 const LOCAL = process.env.PIXEL_BASE_LOCAL || "http://127.0.0.1:4179/solitaire/";
@@ -157,7 +151,6 @@ try {
     ok("shared-deal load requests no gc.zgo.at/count.js", scriptsOf(log).length === 0, JSON.stringify(scriptsOf(log).map((r) => r.url)));
     assertPathOnly("shared-deal load", countsOf(log));
     ok("shared-deal load has no page errors", page.errs.length === 0, page.errs.join(" | "));
-    // Mid-session actions must not send a second count.
     await page.click('[data-testid="btn-home"]').catch(() => {});
     await page.waitForTimeout(400);
     await page.evaluate(() => {

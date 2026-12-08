@@ -3,7 +3,7 @@ import { winEffectsPlan } from "./win-effects-plan.js";
 const FADE = 700;
 const POOL_MAX = 900;
 const FRAME_N = 8;
-/** One slow frame (the win dialog's first paint, a GC) must not read as sustained load. */
+// One slow frame must not count as sustained load, so samples clamp to 34ms.
 const FRAME_CLAMP = 34;
 const TAU = 6.283185307179586;
 
@@ -55,7 +55,6 @@ function unbind() {
     reduceObserver = null;
   }
 }
-/** A lighter win backdrop while the full show runs, so the fireworks read through it. Bedtime keeps the usual backdrop. */
 function markShow(on) {
   const root = doc()?.documentElement;
   if (!root?.dataset) return;
@@ -72,11 +71,6 @@ function onVis() {
   const d = doc();
   if (d && (d.hidden === true || d.visibilityState === "hidden")) stopWinEffects();
 }
-/**
- * Load level from the rolling average frame time (each sample clamped to FRAME_CLAMP ms).
- * 0 full show, 1 drop a third of new sparks and confetti, 2 also hold rockets back.
- * Steps down again once frames are fast, so a short stall does not end the show.
- */
 export function nextShedLevel(avgMs, level = 0) {
   if (avgMs > 30) return 2;
   if (avgMs > 22) return Math.max(level, 1);

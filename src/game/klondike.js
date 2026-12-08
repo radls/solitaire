@@ -50,11 +50,6 @@ export function deal({ seed, drawCount = 1 } = {}) {
   });
 }
 
-/**
- * Draw 1 / Draw 3 toggle.
- * The same count does nothing. A deal with moves asks before it is abandoned.
- * An unplayed daily redeals that same day's seed in the new draw mode.
- */
 export function drawTogglePlan(state, drawCount) {
   const next = drawCount === 3 ? 3 : 1;
   const current = state?.drawCount === 3 ? 3 : 1;
@@ -66,7 +61,6 @@ export function drawTogglePlan(state, drawCount) {
   return { action: "deal", drawCount: next, keepDaily: false, dailyKey: null };
 }
 
-/** Copy for the in-progress confirm. A daily redeal stays on that same day. */
 export function drawToggleConfirmCopy(plan, today = todayKey()) {
   if (plan?.keepDaily) {
     const key = plan.dailyKey;
@@ -82,12 +76,6 @@ export function drawToggleConfirmCopy(plan, today = todayKey()) {
   };
 }
 
-/**
- * Random deal that skips an opening which is already stuck, or whose hint
- * line dies before the stock can be played. `tries` is how many extra seeds
- * to draw. The first layout that passes is returned; if every attempt fails,
- * the last one is kept. Explicit seeds stay on deal() and are never redrawn.
- */
 export function dealPlayable({ drawCount = 1, random = Math.random, tries = 3 } = {}) {
   const extra = Number.isFinite(tries) ? Math.max(0, Math.floor(tries)) : 3;
   let state = null;
@@ -134,20 +122,13 @@ export function canAutoComplete(state) {
   );
 }
 
-/** Draw 3 costs 20 on a recycle. Draw 1 costs 100. The move count also rises. */
+// Standard scoring: a draw-3 recycle costs 20 and a draw-1 recycle costs 100.
 export function recyclePenalty(drawCount) {
   return drawCount === 3 ? 20 : 100;
 }
 
-/** Tooltip for the classic-theme time line. Bedtime does not charge this. */
 export const TIME_PENALTY_LABEL = "Time penalty: 2 points for every 10 seconds";
 
-/**
- * The meter shows `display`, which is the move score minus 2 points per 10 seconds.
- * `raw` is `state.score` (recycles already subtracted). `timePenalty` is not stored,
- * so the move count can stay still while the meter falls.
- * Pass `{ penalizeTime: false }` in Bedtime, where the timer is hidden.
- */
 export function scoreParts(state, now = Date.now(), options = {}) {
   const safe = state || emptyState();
   const penalizeTime = options.penalizeTime !== false;
@@ -200,7 +181,6 @@ function flipExposed(state) {
   return { any, revealed, names };
 }
 
-/** Status after a flip. No name means no dangling colon. */
 export function flipStatus(names) {
   const list = (names || []).filter(Boolean);
   if (list.length === 0) return "Card turned over.";
@@ -485,17 +465,10 @@ function canPlaceCard(state, card) {
   return false;
 }
 
-/** A card the player could move from the waste or onto a foundation or column. */
 function cardPlays(state, card) {
   return canPlaceCard(state, card);
 }
 
-/**
- * True when a card that can become the waste top, under this draw count,
- * plays on the tableau or a foundation as it stands. Buried Draw 3 cards
- * count only if a later draw or one recycle would uncover them as the top.
- * A full stock is not enough.
- */
 function drawWouldPlay(state) {
   if (!state) return false;
   let sim = forkState(state);
@@ -518,11 +491,7 @@ function isUsefulDraw(state) {
   return drawWouldPlay(state);
 }
 
-/**
- * True when the hint line can play a stock or waste card before it dies.
- * An opening uncover that leads straight into a dead stock does not count.
- * The search is capped at 16 hinted moves. Past that the deal is kept.
- */
+// Past 16 hinted moves the deal is kept, so a long line is not called dead.
 export function stockCanEnter(state) {
   if (!state || state.won || isWon(state)) return true;
   let current = state;
@@ -542,7 +511,6 @@ export function stockCanEnter(state) {
   return true;
 }
 
-/** Tableau transfers that uncover, open a column, or free a foundation card. */
 function isUsefulTableauTransfer(state, move) {
   const pile = state.tableau[move.from.index];
   if (!pile) return false;
@@ -574,29 +542,23 @@ export function hint(state) {
   return moves[0];
 }
 
-/** Undo restores a snapshot but keeps the live clock so elapsed time does not jump. */
 export function continueClock(current, snapshot) {
   return transferClock(current, cloneState(snapshot));
 }
 
-/**
- * Further draws are allowed. A numeric `redealLimit` caps waste recycles
- * (0 means the stock cannot be rebuilt). The shipped rules leave it unset,
- * so the waste may be turned over without a cap.
- */
 function canRedeal(state) {
   if (!state.waste.length) return false;
   if (Number.isInteger(state.redealLimit) && state.recycled >= state.redealLimit) return false;
   return true;
 }
 
+// Past 3000 layouts the search stops and the deal is reported not stuck.
 const STUCK_CAP = 3000;
 
 function isProgressMove(move) {
   return move.kind === "to-foundation" || move.kind === "waste-to-tableau" || move.kind === "uncover";
 }
 
-/** Shallow copy. Card objects are shared until a face changes. */
 function forkState(state) {
   return {
     ...state,
@@ -653,14 +615,6 @@ function applyDraw(state) {
   return next;
 }
 
-/**
- * True when the deal is not won and no real progress can be reached.
- * Progress is a move to a foundation, a face-down card turning up, a
- * waste-to-tableau move, or a win. Tableau-to-tableau shuffles and stock
- * draws/redeals are explored (draw count and redeal limit included).
- * Foundation-to-tableau is ignored. The search stops at 3000 layouts and
- * then reports not stuck.
- */
 export function isStuck(state) {
   if (!state || state.won || isWon(state)) return false;
 

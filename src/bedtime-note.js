@@ -1,4 +1,3 @@
-/** Picker bedtime note. The theme toggle and the Games screen share this text. */
 
 export const BEDTIME_NOTE_TEXT =
   "Bedtime mode · timer hidden, sound off unless you turn it on.";
@@ -13,10 +12,6 @@ export function bedtimeNoteHTML(theme) {
   return `<p class="picker-bedtime" data-testid="bedtime-note">${line}</p>`;
 }
 
-/**
- * Show, update, or remove the picker note so it matches `theme`.
- * No-op off the Games screen. Returns the note element, or null when hidden.
- */
 export function syncPickerBedtimeNote(doc, theme) {
   if (!doc || doc.body?.dataset?.game !== "picker") return null;
   const picker = doc.getElementById("table")?.querySelector?.('[data-testid="picker"]');

@@ -1,7 +1,4 @@
-/**
- * Game history screen. Reads and clears only the history key.
- * Rows are built with DOM APIs so stored text never goes through innerHTML.
- */
+// Stored history text is written with DOM APIs, never innerHTML.
 import { HISTORY_KEY, clearHistory, filterEntries, loadHistory, sortEntries, summarize } from "./history.js";
 import { formatDuration, formatEntryDate, gameLabel, resultLabel, scoreLabel } from "./history-format.js";
 

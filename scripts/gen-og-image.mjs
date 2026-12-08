@@ -1,9 +1,3 @@
-// Regenerate public/og-image.png:
-//   node scripts/gen-og-image.mjs
-// Builds with GITHUB_PAGES=true, serves dist on 127.0.0.1:4190 (strict port),
-// opens Klondike seed 1 draw 1, plays the frozen legal moves below through
-// window.__solitaire, screenshots the classic felt board at 1200x630, then
-// compresses with pngquant.
 import { spawn } from "node:child_process";
 import { copyFileSync, createReadStream, existsSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import http from "node:http";
@@ -15,8 +9,6 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const distDir = resolve(root, "dist");
 const outPath = resolve(root, "public/og-image.png");
 const port = 4190;
-// Tried seed: draw-1 deal 1. Eighteen legal moves (listMoves + move/draw)
-// leave foundations [2, 1, 1, 0] and 15 face-up tableau cards.
 const SEED = 1;
 const DRAW = 1;
 const STEPS = [

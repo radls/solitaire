@@ -1,8 +1,3 @@
-/**
- * Share card after a finished daily deal (Batch 5 #1).
- * No accounts: the text and a link to the same deal go to the Web Share API,
- * or to the clipboard when sharing is not available.
- */
 const NAMES = { klondike: "Klondike", freecell: "FreeCell", golf: "Golf", kings: "King's Corners" };
 const BASE = "https://radls.github.io/solitaire/";
 
@@ -10,7 +5,6 @@ function esc(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
-/** Link that opens the exact same deal: a seed (or FreeCell deal number) in the URL. */
 export function shareUrl(game, { seed, drawCount } = {}, base = BASE) {
   const params = new URLSearchParams({ game });
   if (game === "freecell") params.set("deal", String(seed));
@@ -46,7 +40,6 @@ async function copyText(value) {
       return true;
     }
   } catch {
-    /* fall through to the textarea copy */
   }
   try {
     const area = document.createElement("textarea");
